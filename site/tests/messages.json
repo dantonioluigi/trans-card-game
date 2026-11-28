@@ -28,6 +28,13 @@
   ]
  },
  {
+  "text": "Anna gioca al posto di chi e' stato escluso.",
+  "src": [
+   "server/room.py",
+   "site/js/room.js"
+  ]
+ },
+ {
   "text": "Anna prende il posto di Anna.",
   "src": [
    "server/room.py",
@@ -80,6 +87,13 @@
   "text": "carta non giocabile",
   "src": [
    "trans/engine.py"
+  ]
+ },
+ {
+  "text": "chi ha creato il tavolo ti ha escluso",
+  "src": [
+   "server/room.py",
+   "site/js/room.js"
   ]
  },
  {
@@ -271,13 +285,6 @@
   "text": "prima entra in un tavolo",
   "src": [
    "server/main.py",
-   "site/js/room.js"
-  ]
- },
- {
-  "text": "puoi rimuovere solo i bot",
-  "src": [
-   "server/room.py",
    "site/js/room.js"
   ]
  },

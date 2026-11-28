@@ -111,7 +111,13 @@ def home_links() -> str:
     tasto indietro riporta al gioco.
     """
     privacy = SITE_URL + "privacy.html" if APP else "privacy.html"
-    return (
+    # Google Play chiede che i termini (con le regole della chat) si accettino prima
+    # di scrivere: la riga sta sopra i pulsanti dei link, visibile anche da telefono.
+    accept = (
+        '    <p class="tagline small links accept"><span data-i18n-html="home.accept">Creando o entrando'
+        ' in un tavolo accetti i <a href="termini.html">Termini</a>.</span></p>\n'
+    )
+    return accept + (
         f'    <p class="tagline small links"><a href="{privacy}">Privacy</a>'
         ' <a href="licenze.html" data-i18n="home.licenses">Licenze</a></p>\n'
     )
@@ -130,6 +136,8 @@ EXTRA_CSS = """
   .tagline.small.links { font-size: .72rem; margin-top: 0; }
   /* Bersagli da toccare con un dito: piccoli a vedersi, non da centrare. */
   .tagline.small.links a, .tagline.small.links .linklike { padding: .45rem .5rem; }
+  /* Dentro una frase il link non si allarga di lato: resterebbero buchi nel testo. */
+  .tagline.small.links.accept a { padding-left: 0; padding-right: 0; }
 }
 """
 
@@ -311,8 +319,9 @@ def main() -> None:
     # La licenza MIT chiede che l'avviso viaggi con la libreria: il file minimizzato
     # non ha l'intestazione, quindi il testo va distribuito accanto, sito e app.
     shutil.copy2(SITE / "vendor" / "peerjs-LICENSE", DIST / "peerjs-LICENSE.txt")
-    # Le licenze di tutto quello che viaggia con il sito e con l'app.
+    # Le licenze di tutto quello che viaggia con il sito e con l'app, e i termini d'uso.
     shutil.copy2(SITE / "licenze.html", DIST / "licenze.html")
+    shutil.copy2(SITE / "termini.html", DIST / "termini.html")
     if not APP:
         shutil.copy2(ROOT / "docs" / "social.png", DIST / "anteprima.png")
 

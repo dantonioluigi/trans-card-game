@@ -506,6 +506,67 @@ function makeSession(table, name, playerId = null, secret = null) {
   check(inbox.length === before, "un tavolo chiuso ha risposto a un messaggio");
 }
 
+/* ---------------------------------------- l'host esclude chi si comporta male */
+
+{
+  // In lobby: chi viene escluso lo sa subito, sparisce coi suoi messaggi e non rientra.
+  const table = new Table(newRoomCode());
+  const host = makeSession(table, "Luigi");
+  host.join();
+  const anna = makeSession(table, "Anna");
+  anna.join();
+  const annaId = anna.id;
+  const annaSecret = anna.secret;
+  anna.send({ type: "chat", text: "brutta frase" });
+  check(table.chat.length === 1 && table.chat[0].id === annaId, "il messaggio in chat non porta l'id di chi l'ha scritto");
+
+  const guestTry = anna.inbox.length;
+  anna.send({ type: "remove_player", player_id: host.id });
+  check(anna.errors().length > 0 && table.seats.length === 2, "un ospite ha potuto escludere qualcuno");
+  anna.inbox.length = guestTry;
+
+  host.send({ type: "remove_player", player_id: annaId });
+  const told = anna.inbox.find((m) => m.type === "error" && m.fatal);
+  check(told && told.message === "chi ha creato il tavolo ti ha escluso", "chi viene escluso non riceve il motivo, definitivo");
+  check(table.seats.length === 1 && !table.seatById(annaId), "in lobby chi viene escluso resta seduto");
+  check(table.chat.length === 0, "i messaggi di chi viene escluso restano in chat");
+  check(host.last("state").seats.length === 1, "l'host non vede la lobby aggiornata");
+
+  // Ancora collegata: quello che manda non conta piu'.
+  anna.send({ type: "chat", text: "ci sono ancora" });
+  check(table.chat.length === 0, "chi e' stato escluso continua a scrivere in chat");
+
+  // Rientrare con lo stesso id e il suo segreto non serve: errore definitivo.
+  const back = makeSession(table, "Anna", annaId, annaSecret);
+  back.join();
+  const refused = back.errors()[0];
+  check(refused && refused.fatal === true && !back.id, "chi e' stato escluso e' rientrato col suo id");
+}
+
+{
+  // A partita iniziata il posto resta, ma lo gioca un bot con un nome da bot.
+  const table = new Table(newRoomCode());
+  const host = makeSession(table, "Luigi");
+  host.join();
+  const anna = makeSession(table, "Anna");
+  anna.join();
+  const annaId = anna.id;
+  host.send({ type: "start" });
+  host.send({ type: "remove_player", player_id: annaId });
+  const seat = table.seats[1];
+  const player = table.game.players[1];
+  check(seat.isBot && seat.id !== annaId && !seat.secret, "in partita il posto di chi e' escluso non passa a un bot con id nuovo");
+  check(player.id === seat.id && player.isBot && player.name === seat.name, "il motore non sa che al posto c'e' un bot");
+  check(/^Bot \d+$/.test(seat.name) && seat.name !== "Anna", `il nome di chi e' escluso resta sul tavolo: ${seat.name}`);
+  check(table.game.log.some((l) => l.includes("gioca al posto di chi e' stato escluso")), "il diario non dice dell'esclusione");
+  check(table.banned.has(annaId), "l'id di chi e' escluso non e' bloccato");
+
+  // Bot e host stesso: in partita non si toglie nessuno, come prima.
+  const errorsBefore = host.errors().length;
+  host.send({ type: "remove_player", player_id: seat.id });
+  check(host.errors().length === errorsBefore + 1 && table.seats.length === 2, "in partita l'host ha tolto un bot");
+}
+
 if (failures.length) {
   console.error(`\n✗ ${failures.length} problemi su ${checks} controlli:\n`);
   for (const f of failures) console.error("  - " + f);

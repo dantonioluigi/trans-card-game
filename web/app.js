@@ -61,7 +61,29 @@
     holdTimer: null,
     lastTrick: null,   // la presa mostrata nel riquadro "Ultima presa", se aperto
     handByKeyboard: false, // l'ultima carta e' stata giocata da tastiera
+    player: null,      // il giocatore del riquadro "nascondi / segnala / escludi"
   };
+
+  // Le segnalazioni arrivano a chi sviluppa il gioco: e' il contatto dell'informativa.
+  const REPORT_EMAIL = "luigidantonii98@gmail.com";
+
+  // I giocatori di cui hai nascosto i messaggi. Gli id valgono per un tavolo: la
+  // lista serve a non rileggerli se la pagina si ricarica o la rete cade.
+  const BLOCKED_MAX = 200;
+  const blocked = new Set(readBlocked());
+
+  function readBlocked() {
+    try {
+      const list = JSON.parse(store.get("blocked", "[]"));
+      return Array.isArray(list) ? list.filter((id) => typeof id === "string").slice(-BLOCKED_MAX) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveBlocked() {
+    store.set("blocked", JSON.stringify([...blocked].slice(-BLOCKED_MAX)));
+  }
 
   /* ------------------------------------------------------------ carte -- */
 
@@ -129,9 +151,21 @@
     create(handlers) {
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
       const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      let over = false;
       ws.onopen = () => handlers.onOpen();
-      ws.onmessage = (event) => handlers.onMessage(JSON.parse(event.data));
-      ws.onclose = () => handlers.onClose();
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        // Un errore definitivo (per esempio: l'host ti ha escluso) chiude per sempre,
+        // come nella versione peer-to-peer: niente tentativi di rientro.
+        if (msg && msg.type === "error" && msg.fatal) {
+          over = true;
+          ws.close();
+          handlers.onClose({ fatal: true, message: msg.message });
+          return;
+        }
+        handlers.onMessage(msg);
+      };
+      ws.onclose = () => { if (!over) handlers.onClose(); };
       return {
         send(message) {
           if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
@@ -297,7 +331,11 @@
       // lasciava toccare niente. In partita li decide renderGame.
       hideOverlays();
     }
-    if (which === "home") $("btnLeave").hidden = true;
+    if (which === "home") {
+      $("btnLeave").hidden = true;
+      // Il riquadro del giocatore si apre anche dalla lobby: si chiude solo uscendo.
+      closePlayer();
+    }
   }
 
   function hideOverlays() {
@@ -336,6 +374,17 @@
         kick.textContent = "×";
         kick.onclick = () => send({ type: "remove_player", player_id: seat.id });
         row.appendChild(kick);
+      }
+      // Una persona: nasconderne i messaggi, segnalarla e, per l'host, escluderla.
+      if (!seat.is_bot && seat.id !== state.you) {
+        const more = document.createElement("button");
+        more.className = "kick more";
+        more.type = "button";
+        more.title = t("player.open", { name: seat.name });
+        more.setAttribute("aria-label", more.title);
+        more.textContent = "⋯";
+        more.onclick = () => openPlayer({ id: seat.id, name: seat.name });
+        row.appendChild(more);
       }
       list.appendChild(row);
     });
@@ -437,6 +486,20 @@
         `<div class="nm">${escapeHtml(p.name)} ${marks.join("")}</div>` +
         `<div class="meta">${who}${p.cards_left ? th("seat.cards", { n: num(p.cards_left) }) : ""}</div>` +
         bid;
+      // Toccando una persona si apre il suo riquadro (anche da tastiera). I bot no.
+      if (i !== me && !p.is_bot && p.id) {
+        el.classList.add("tappable");
+        el.tabIndex = 0;
+        el.setAttribute("role", "button");
+        el.setAttribute("aria-label", t("player.open", { name: p.name }));
+        const open = () => openPlayer({ id: p.id, name: p.name });
+        el.onclick = open;
+        el.onkeydown = (e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          open();
+        };
+      }
       ring.appendChild(el);
     });
   }
@@ -645,10 +708,26 @@
       div.textContent = tr(line);
       box.appendChild(div);
     });
+    const you = app.state ? app.state.you : null;
     (chat || []).forEach((c) => {
+      if (c.id && blocked.has(c.id)) return; // chi legge ha scelto di non vederli
       const div = document.createElement("div");
       div.className = "chat-line";
-      div.innerHTML = `<b>${escapeHtml(c.name)}:</b> ${escapeHtml(c.text)}`;
+      // Il nome di un altro apre il suo riquadro. Un host vecchio non manda l'id:
+      // allora il nome resta solo testo.
+      const other = c.id && c.id !== you;
+      const who = document.createElement(other ? "button" : "b");
+      who.textContent = c.name + ":";
+      if (other) {
+        who.type = "button";
+        who.className = "chat-who";
+        who.title = t("player.open", { name: c.name });
+        who.onclick = () => openPlayer({ id: c.id, name: c.name });
+      }
+      const text = document.createElement("span");
+      text.textContent = " " + c.text;
+      div.appendChild(who);
+      div.appendChild(text);
       box.appendChild(div);
     });
     if (atBottom) box.scrollTop = box.scrollHeight;
@@ -775,6 +854,70 @@
     $("lastTrickWinner").textContent = shot.winner === shot.me
       ? t("last.winner_you")
       : t("last.winner", { name: shot.names[shot.winner] ?? "?" });
+  }
+
+  /* --- riquadro del giocatore: nascondere, segnalare, escludere --- */
+
+  // Google Play chiede, a chi ha una chat, un modo per bloccare e segnalare chi la
+  // usa male. Qui: nascondere i suoi messaggi (solo per te), segnalarlo a chi
+  // sviluppa il gioco e, se hai creato il tavolo, escluderlo.
+  function openPlayer(target) {
+    app.player = target;
+    fillPlayer();
+    $("playerOverlay").hidden = false;
+  }
+
+  function closePlayer() {
+    $("playerOverlay").hidden = true;
+    app.player = null;
+  }
+
+  function fillPlayer() {
+    const target = app.player;
+    if (!target) return;
+    const state = app.state;
+    const canExclude = !!(state && state.is_host && target.id !== state.you);
+    $("playerName").textContent = target.name;
+    $("playerSub").textContent = t(canExclude ? "player.sub_host" : "player.sub");
+    $("btnBlock").textContent = t(blocked.has(target.id) ? "player.unblock" : "player.block");
+    $("btnExclude").hidden = !canExclude;
+  }
+
+  function toggleBlocked() {
+    const target = app.player;
+    if (!target) return;
+    if (blocked.has(target.id)) blocked.delete(target.id);
+    else blocked.add(target.id);
+    saveBlocked();
+    closePlayer();
+    if (app.state) render();
+  }
+
+  /** Prepara un'email a chi sviluppa il gioco: la scrive e la manda chi segnala. */
+  function reportPlayer() {
+    const target = app.player;
+    if (!target) return;
+    const state = app.state || {};
+    const said = (state.chat || []).filter((c) => c.id === target.id).slice(-5).map((c) => "- " + c.text);
+    const room = state.room || "";
+    const subject = t("report.subject", { room });
+    const body = t("report.body", {
+      name: target.name,
+      room,
+      when: new Date().toISOString(),
+      said: said.length ? said.join("\n") : t("report.nothing"),
+    });
+    closePlayer();
+    location.href = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+
+  function excludePlayer() {
+    const target = app.player;
+    if (!target) return;
+    // Non si torna indietro: chi viene escluso non rientra a questo tavolo.
+    if (!window.confirm(t("player.exclude_confirm", { name: target.name }))) return;
+    closePlayer();
+    send({ type: "remove_player", player_id: target.id });
   }
 
   /* Dichiarare non si disfa: prima si sceglie, poi si conferma. */
@@ -973,7 +1116,13 @@
       applyMode();
       if (app.state) render();
       fillLastTrick();
+      fillPlayer();
     });
+    $("btnBlock").onclick = toggleBlocked;
+    $("btnReport").onclick = reportPlayer;
+    $("btnExclude").onclick = excludePlayer;
+    $("btnClosePlayer").onclick = closePlayer;
+    $("playerOverlay").onclick = (e) => { if (e.target === $("playerOverlay")) closePlayer(); };
     $("btnLastTrick").onclick = () => { if (app.state && app.state.game) openLastTrick(app.state.game); };
     $("btnCloseLastTrick").onclick = closeLastTrick;
     $("lastTrickOverlay").onclick = (e) => { if (e.target === $("lastTrickOverlay")) closeLastTrick(); };
@@ -996,6 +1145,7 @@
         app.lastEscape = now;
         $("rulesOverlay").hidden = true;
         closeLastTrick();
+        closePlayer();
         cancelBid();
         return;
       }

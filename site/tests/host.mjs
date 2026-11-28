@@ -208,6 +208,30 @@ async function connectGuest(name, extra = {}) {
 }
 
 {
+  // L'host esclude un ospite: l'ospite riceve il motivo, definitivo, non viene piu'
+  // ascoltato e, lasciato il tempo al motivo di arrivare, il collegamento si chiude.
+  const host = openHost();
+  await sleep(20);
+  const anna = await connectGuest("Anna");
+  const annaId = anna.last("welcome").player_id;
+  anna.emit("data", { type: "chat", text: "brutta frase" });
+  await sleep(10);
+  host.link.send({ type: "remove_player", player_id: annaId });
+  await sleep(10);
+  check(anna.last("error")?.fatal === true && anna.last("error")?.message === "chi ha creato il tavolo ti ha escluso",
+        "l'ospite escluso non ha ricevuto il motivo, definitivo");
+  check(!anna.closed, "l'ospite escluso e' stato chiuso prima che il motivo potesse arrivare");
+  check(host.last("state").seats.length === 1 && host.last("state").chat.length === 0,
+        "dopo l'esclusione l'host vede ancora l'ospite o i suoi messaggi");
+  anna.emit("data", { type: "chat", text: "ci sono ancora" });
+  await sleep(10);
+  check(host.last("state").chat.length === 0, "l'ospite escluso continua a scrivere in chat");
+  await sleep(1600);
+  check(anna.closed, "l'ospite escluso resta collegato");
+  host.link.close();
+}
+
+{
   // Dal lato dell'ospite: la versione parte nel "join", e un host che non la
   // dichiara (fino alla rc6) o che ci rifiuta chiude la partita col suo motivo.
   const join = async () => {

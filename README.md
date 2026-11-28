@@ -41,6 +41,16 @@ regole e il protocollo del tavolo non cambiano, quindi `PROTOCOL` resta com'è.
 Invio o spazio le giocano, e per dichiarare bastano le cifre e Invio. Le carte hanno
 un nome per i lettori di schermo («Fante di picche»).
 
+**Chi si comporta male.** Toccando un altro giocatore (il suo posto sul tavolo, il
+suo nome nel diario o «⋯» in lobby) si apre un riquadro per **nascondere i suoi
+messaggi**, solo per te, o **segnalarlo**: l'app prepara un'email per chi sviluppa il
+gioco, con nome, tavolo e ultimi messaggi. Chi ha creato il tavolo può anche
+**escluderlo**: riceve il motivo e non rientra; a partita iniziata il suo posto passa
+a un bot con un nome da bot, e i suoi messaggi spariscono. Le regole stanno nei
+[Termini](site/termini.html), che si accettano creando o entrando in un tavolo.
+Servono perché Google Play li chiede a ogni app con una chat; sui tablet l'app la
+mostra, sui telefoni no.
+
 **Chi arriva tardi.** Per iniziare servono almeno due giocatori, quindi spesso si
 parte con dei bot. Chi entra col codice a partita già cominciata **prende il posto
 di un bot**, con le sue carte e il suo punteggio: nessuno resta fuori per aver
@@ -214,7 +224,8 @@ puoi chiedere a Google di sostituire la chiave di caricamento). Non committarlo.
   chi ospita deve tenere l'app in primo piano.
 - **Gira solo in orizzontale.** In verticale il tavolo non ci sta: lo schermo ha un
   layout apposta per i telefoni in orizzontale (tavolo e mano a sinistra, punteggio
-  a destra; la chat e il diario restano nascosti). Il sito nel browser, invece,
+  a destra; chat e diario restano nascosti, mentre sui tablet si vedono). Il sito nel
+  browser, invece,
   continua a funzionare in entrambe le posizioni.
 - **Niente backup.** Sul telefono restano nome, id e segreto di rientro; il
   segreto vale per un solo dispositivo e non deve finire in un backup.

@@ -244,16 +244,73 @@ def test_chat_reaches_the_other_players(client):
         code = join(host, "Luigi")["room"]
         next_state(host)
         with client.websocket_connect("/ws") as guest:
-            join(guest, "Anna", room=code)
+            anna = join(guest, "Anna", room=code)["player_id"]
             next_state(guest)
             next_state(host)
             guest.send_json({"type": "chat", "text": "ciao a tutti"})
             state = state_until(host, lambda s: s["chat"])
+            # L'id serve a chi vuole nascondere i suoi messaggi e all'host per escluderla.
             assert state["chat"][-1] == {
+                "id": anna,
                 "name": "Anna",
                 "text": "ciao a tutti",
                 "ts": state["chat"][-1]["ts"],
             }
+
+
+
+# --------------------------------------------------------------- esclusione
+
+def test_the_host_can_exclude_a_person_in_the_lobby(client):
+    with client.websocket_connect("/ws") as host:
+        code = join(host, "Luigi")["room"]
+        next_state(host)
+        with client.websocket_connect("/ws") as guest:
+            welcome = join(guest, "Anna", room=code)
+            anna, secret = welcome["player_id"], welcome["secret"]
+            next_state(guest)
+            next_state(host)
+            guest.send_json({"type": "chat", "text": "brutta frase"})
+            state_until(host, lambda s: s["chat"])
+            host.send_json({"type": "remove_player", "player_id": anna})
+            # Le si dice perche', e per sempre: non deve riprovare a entrare.
+            error = next_error(guest)
+            assert error == {"type": "error", "message": "chi ha creato il tavolo ti ha escluso", "fatal": True}
+            state = state_until(host, lambda s: len(s["seats"]) == 1)
+            assert state["chat"] == []  # i suoi messaggi spariscono
+        # Rientrare con lo stesso id (e il suo segreto) non serve.
+        with client.websocket_connect("/ws") as back:
+            back.send_json({"type": "join", "room": code, "name": "Anna", "player_id": anna, "secret": secret})
+            assert next_error(back)["fatal"] is True
+
+
+def test_a_guest_cannot_exclude_anyone(client):
+    with client.websocket_connect("/ws") as host:
+        welcome = join(host, "Luigi")
+        next_state(host)
+        with client.websocket_connect("/ws") as guest:
+            join(guest, "Anna", room=welcome["room"])
+            next_state(guest)
+            guest.send_json({"type": "remove_player", "player_id": welcome["player_id"]})
+            assert next_error(guest)["message"] == "solo chi ha creato il tavolo puo' farlo"
+
+
+def test_excluded_during_a_game_the_seat_goes_to_a_bot_with_a_bot_name(client):
+    with client.websocket_connect("/ws") as host:
+        code = join(host, "Luigi")["room"]
+        next_state(host)
+        with client.websocket_connect("/ws") as guest:
+            anna = join(guest, "Anna", room=code)["player_id"]
+            next_state(guest)
+            next_state(host)
+            host.send_json({"type": "start"})
+            state_until(host, lambda s: s["screen"] == "game")
+            host.send_json({"type": "remove_player", "player_id": anna})
+            assert next_error(guest)["fatal"] is True
+            with deadline(20):
+                state = state_until(host, lambda s: all(p["name"] != "Anna" for p in s["game"]["players"]))
+            seat = state["game"]["players"][1]
+            assert seat["is_bot"] and seat["id"] != anna and seat["name"].startswith("Bot")
 
 
 def play_full_game(ws, host_ws=None):

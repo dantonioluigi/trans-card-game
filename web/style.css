@@ -194,6 +194,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 .seat-row .tag.off { color: var(--bad); border-color: var(--bad); }
 .seat-row .kick { margin-left: auto; background: none; border: none; color: var(--ink-dim); font-size: 1.1rem; }
 .seat-row .kick:hover { color: var(--bad); }
+.seat-row .kick.more:hover { color: var(--gold); }
 
 .lobby-controls { display: flex; gap: 1.2rem; flex-wrap: wrap; margin-top: 1rem; }
 .control-group { flex: 1 1 220px; }
@@ -240,6 +241,10 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
   text-align: center; font-size: .8rem;
   transition: border-color .2s, box-shadow .2s;
 }
+/* Un altro giocatore: toccandolo si apre il suo riquadro. */
+.player-seat.tappable { cursor: pointer; }
+.player-seat.tappable:hover { border-color: var(--gold-dim); }
+.player-seat.tappable:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .player-seat.turn {
   border-color: var(--gold);
   box-shadow: 0 0 0 2px rgba(227, 195, 119, .25), 0 0 22px rgba(227, 195, 119, .28);
@@ -445,6 +450,16 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 .log div { padding: .1rem 0; border-bottom: 1px solid rgba(255, 255, 255, .04); }
 .log .chat-line { color: var(--ink); }
 .log .chat-line b { color: var(--gold); }
+/* Il nome di un altro in chat apre il suo riquadro (nascondi, segnala, escludi). */
+.log .chat-who {
+  background: none; border: 0; padding: 0; font: inherit; font-weight: 700;
+  color: var(--gold); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px;
+}
+
+/* Riquadro del giocatore */
+.player-actions { display: flex; flex-direction: column; gap: .5rem; margin: .2rem 0 .4rem; }
+.player-actions .ghost { width: 100%; }
+.ghost.danger { color: var(--bad); border-color: var(--bad); }
 
 .ghost.last-trick-btn { width: 100%; margin-top: .5rem; }  /* pari al .ghost.compact, ma dopo */
 
@@ -616,6 +631,10 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
   }
   .dialog h2 { font-size: 1.05rem; margin-bottom: .2rem; }
   #lastTrickWinner { font-size: 1rem; margin-bottom: .2rem; }
+  /* Il riquadro del giocatore deve stare tutto in 320px d'altezza, "Chiudi" compreso. */
+  #playerSub { font-size: .8rem; margin-bottom: .4rem; }
+  .player-actions { gap: .3rem; margin: .1rem 0 .2rem; }
+  .player-actions .ghost { padding: .4rem .8rem; font-size: .85rem; }
   .last-trick-cards { gap: .4rem .3rem; margin: .2rem 0 .3rem; }
   .last-trick-cards .card { --cw: 38px; }
   .last-trick-cards figcaption { font-size: .62rem; max-width: 3.6rem; }

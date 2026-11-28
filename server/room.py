@@ -92,7 +92,15 @@ class Seat:
 
 
 class RoomError(Exception):
-    pass
+    def __init__(self, message: str = "", fatal: bool = False) -> None:
+        super().__init__(message)
+        #: chi lo riceve non deve riprovare, per esempio perche' e' stato escluso.
+        self.fatal = fatal
+
+
+def kicked() -> RoomError:
+    """Chi l'host ha tolto dal tavolo: lo legge subito e se prova a rientrare."""
+    return RoomError("chi ha creato il tavolo ti ha escluso", fatal=True)
 
 
 class Room:
@@ -103,6 +111,7 @@ class Room:
         self.mode = GameMode.FAST
         self.host_id: str | None = None
         self.chat: list[dict] = []
+        self.banned: set[str] = set()  # id di chi l'host ha escluso: non rientra
         self.rng = random.Random()
         self.created_at = time.time()
         self._lock = asyncio.Lock()
@@ -149,6 +158,8 @@ class Room:
     def join(
         self, player_id: str | None, name: str, socket: object, secret: str | None = None
     ) -> Seat:
+        if isinstance(player_id, str) and player_id in self.banned:
+            raise kicked()
         seat = self.seat_by_id(player_id) if isinstance(player_id, str) and player_id else None
         # L'id e' pubblico: per riprendere un posto serve anche il segreto. Chi non
         # lo ha (o ne ha uno sbagliato) e' un giocatore nuovo, non quello di prima.
@@ -239,17 +250,53 @@ class Room:
             Seat(id=new_player_id(), name=self._unique_name(f"Bot {n}"), is_bot=True, bot_level=level)
         )
 
-    def remove_seat(self, requester: str, target_id: str) -> None:
+    def remove_seat(self, requester: str, target_id: str) -> object | None:
+        """Toglie un bot (in lobby) o esclude una persona.
+
+        Restituisce il collegamento di chi e' stato escluso, se c'era: il server
+        gli dice perche' e lo chiude (qui dentro non si puo' aspettare la rete).
+        """
         self._require_host(requester)
-        if self.started:
-            raise RoomError("partita gia' iniziata")
         target = self.seat_by_id(target_id)
         if target is None:
             raise RoomError("giocatore non trovato")
         if not target.is_bot and target.id != requester:
-            raise RoomError("puoi rimuovere solo i bot")
+            return self._exclude(target)
+        if self.started:
+            raise RoomError("partita gia' iniziata")
         self.seats = [s for s in self.seats if s.id != target_id]
         self._promote_host()
+        return None
+
+    def _exclude(self, seat: Seat) -> object | None:
+        """L'host toglie una persona dal tavolo: per un nome o dei messaggi offensivi.
+
+        Il suo id non rientra piu' e i suoi messaggi spariscono dalla chat. A
+        partita iniziata il posto resta, ma lo gioca un bot con un nome da bot e un
+        id nuovo: il nome scelto da chi e' stato escluso non resta sul tavolo.
+        """
+        old_id, socket = seat.id, seat.socket
+        self.banned.add(old_id)
+        self.chat = [m for m in self.chat if m.get("id") != old_id]
+        if not self.started:
+            self.seats = [s for s in self.seats if s.id != old_id]
+        else:
+            player = self.game.players[self.game.index_of(old_id)]
+            n = sum(1 for s in self.seats if s.is_bot) + 1
+            seat.id = new_player_id()
+            seat.secret = None
+            seat.is_bot = True
+            seat.bot_level = "normale"
+            seat.connected = False
+            seat.socket = None
+            seat.name = self._unique_name(f"Bot {n}", exclude_id=seat.id)
+            player.id = seat.id
+            player.is_bot = True
+            player.bot_level = seat.bot_level
+            player.name = seat.name
+            self.game._log(f"{seat.name} gioca al posto di chi e' stato escluso.")
+        self._promote_host()
+        return socket
 
     def set_mode(self, requester: str, mode: str) -> None:
         self._require_host(requester)
@@ -323,7 +370,8 @@ class Room:
             return
         text = clean_chat(text)
         if text:
-            self.chat.append({"name": seat.name, "text": text, "ts": time.time()})
+            # L'id serve a chi vuole nascondere i messaggi di qualcuno e all'host per escluderlo.
+            self.chat.append({"id": seat.id, "name": seat.name, "text": text, "ts": time.time()})
             del self.chat[:-50]
 
     # --------------------------------------------------------------- snapshot

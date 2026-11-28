@@ -55,3 +55,12 @@ def test_il_titolare_e_chi_firma_la_licenza():
     licence = (ROOT / "LICENSE").read_text(encoding="utf-8")
     holder = re.search(r"Copyright \(c\) \d{4} (.+)", licence).group(1).strip()
     assert holder in PAGE
+
+
+def test_le_segnalazioni_vanno_al_contatto_dell_informativa():
+    # "Segnala" prepara un'email: l'indirizzo e' quello dell'informativa, che spiega
+    # cosa contiene e perche'.
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    email = re.search(r'REPORT_EMAIL = "([^"]+)"', app).group(1)
+    assert f"mailto:{email}" in PAGE
+    assert "Segnalazioni." in PAGE and "Reports." in PAGE

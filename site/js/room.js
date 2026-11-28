@@ -20,7 +20,18 @@ export const AUTO_ADVANCE_AFTER = 12000;
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente I/O/0/1
 
-export class TableError extends Error {}
+export class TableError extends Error {
+  /** fatal: chi lo riceve non deve riprovare, per esempio perche' e' stato escluso. */
+  constructor(message, { fatal = false } = {}) {
+    super(message);
+    this.fatal = fatal;
+  }
+}
+
+/** Chi l'host ha tolto dal tavolo: lo legge subito e se prova a rientrare. */
+function kickedError() {
+  return new TableError("chi ha creato il tavolo ti ha escluso", { fatal: true });
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -86,6 +97,7 @@ export class Table {
     this.mode = "fast";
     this.hostId = null;
     this.chat = [];
+    this.banned = new Set(); // id di chi l'host ha escluso: non rientra
     this._pumping = false;
     this._advanceTimer = null;
   }
@@ -138,6 +150,7 @@ export class Table {
   /* ----------------------------------------------------------------- lobby */
 
   join(playerId, name, sink, secret = null) {
+    if (playerId && this.banned.has(playerId)) throw kickedError();
     let seat = playerId ? this.seatById(playerId) : null;
     // L'id e' pubblico: per riprendere un posto serve anche il segreto. Chi non
     // lo ha (o ne ha uno sbagliato) e' un giocatore nuovo, non quello di prima.
@@ -234,11 +247,49 @@ export class Table {
 
   removeSeat(requester, targetId) {
     this._requireHost(requester);
-    if (this.started) throw new TableError("partita gia' iniziata");
     const target = this.seatById(targetId);
     if (!target) throw new TableError("giocatore non trovato");
-    if (!target.isBot && target.id !== requester) throw new TableError("puoi rimuovere solo i bot");
+    if (!target.isBot && target.id !== requester) return this._exclude(target);
+    if (this.started) throw new TableError("partita gia' iniziata");
     this.seats = this.seats.filter((s) => s.id !== targetId);
+    this._promoteHost();
+  }
+
+  /**
+   * L'host toglie una persona dal tavolo: per un nome o dei messaggi offensivi.
+   *
+   * Le si dice perche', e il suo id non rientra piu'. I suoi messaggi spariscono
+   * dalla chat. A partita iniziata il posto resta, ma lo gioca un bot con un nome
+   * da bot e un id nuovo: il nome scelto da chi e' stato escluso non resta sul
+   * tavolo, e il vecchio id non ritrova il posto.
+   */
+  _exclude(seat) {
+    const oldId = seat.id;
+    this.banned.add(oldId);
+    if (seat.sink) {
+      try {
+        seat.sink({ type: "error", message: kickedError().message, fatal: true });
+      } catch (err) { /* collegamento gia' caduto: non cambia niente */ }
+    }
+    this.chat = this.chat.filter((m) => m.id !== oldId);
+    if (!this.started) {
+      this.seats = this.seats.filter((s) => s.id !== oldId);
+    } else {
+      const player = this.game.players[this.game.indexOf(oldId)];
+      const n = this.seats.filter((s) => s.isBot).length + 1;
+      seat.id = newPlayerId();
+      seat.secret = null;
+      seat.isBot = true;
+      seat.botLevel = "normale";
+      seat.connected = false;
+      seat.sink = null;
+      seat.name = this._uniqueName(`Bot ${n}`, seat.id);
+      player.id = seat.id;
+      player.isBot = true;
+      player.botLevel = seat.botLevel;
+      player.name = seat.name;
+      this.game._log(`${seat.name} gioca al posto di chi e' stato escluso.`);
+    }
     this._promoteHost();
   }
 
@@ -307,7 +358,8 @@ export class Table {
     if (!seat) return;
     const clean = cleanChat(text);
     if (!clean) return;
-    this.chat.push({ name: seat.name, text: clean, ts: Date.now() / 1000 });
+    // L'id serve a chi vuole nascondere i messaggi di qualcuno e all'host per escluderlo.
+    this.chat.push({ id: seat.id, name: seat.name, text: clean, ts: Date.now() / 1000 });
     if (this.chat.length > 50) this.chat = this.chat.slice(-50);
   }
 
@@ -498,7 +550,7 @@ export function handleClientMessage(table, session, msg, deliver) {
         asText(msg.secret, 64)
       );
     } catch (err) {
-      deliver({ type: "error", message: err.message });
+      deliver({ type: "error", message: err.message, ...(err.fatal ? { fatal: true } : {}) });
       return;
     }
     session.playerId = seat.id;
@@ -524,6 +576,8 @@ export function handleClientMessage(table, session, msg, deliver) {
     deliver({ type: "error", message: "prima entra in un tavolo" });
     return;
   }
+  // Escluso dall'host ma ancora collegato: quello che manda non conta piu'.
+  if (table.banned.has(session.playerId)) return;
 
   try {
     applyClientMessage(table, session, msg);

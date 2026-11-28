@@ -210,10 +210,80 @@ check(await until(() => prop("screenLobby", "hidden") === false), "l'app non e' 
 check(prop("screenGame", "hidden") === true, "in lobby lo schermo di gioco dovrebbe essere nascosto");
 check(!updateShown(), "l'avviso di aggiornamento e' comparso mentre l'app entrava al tavolo");
 
+/* ------------------------------------------- nascondere, segnalare, escludere */
+
+// Anna entra in lobby: per chi ha creato il tavolo, accanto a lei c'e' "⋯".
+const annaInbox = [];
+const annaSession = { playerId: null, sink: (m) => annaInbox.push(m) };
+const annaSays = (msg) => handleClientMessage(table, annaSession, msg, (m) => annaInbox.push(m));
+created.length = 0;
+annaSays({ type: "join", room: "ABCD", name: "Anna" });
+const annaId = annaSession.playerId;
+const more = created.find((s) => s.className === "kick more");
+check(more && typeof more.onclick === "function", "in lobby accanto a un'altra persona manca il pulsante ⋯");
+more.onclick();
+check(prop("playerOverlay", "hidden") === false && prop("playerName", "textContent") === "Anna",
+      "il pulsante ⋯ non apre il riquadro di Anna");
+click("btnClosePlayer");
+check(prop("playerOverlay", "hidden") === true, "«Chiudi» non chiude il riquadro del giocatore");
+
 table.addBot(table.hostId, "normale");
 table.broadcast();
 click("btnStart");
 check(await until(() => prop("screenGame", "hidden") === false), "la partita non e' partita");
+
+{
+  // In partita Anna scrive una brutta frase: il suo nome nel diario apre il riquadro.
+  created.length = 0;
+  annaSays({ type: "chat", text: "brutta frase" });
+  const name = created.find((s) => s.className === "chat-who");
+  check(name && name.textContent === "Anna:", "nel diario il nome di Anna non apre il suo riquadro");
+  check(created.some((s) => s.textContent === " brutta frase"), "il messaggio di Anna non compare nel diario");
+  name.onclick();
+  check(prop("btnExclude", "hidden") === false, "chi ha creato il tavolo non vede «Escludi dal tavolo»");
+  check(prop("btnBlock", "textContent") === "Nascondi i suoi messaggi", "manca «Nascondi i suoi messaggi»");
+
+  // Nascondere vale solo qui: il messaggio sparisce dal diario, la chat del tavolo resta.
+  created.length = 0;
+  click("btnBlock");
+  check(prop("playerOverlay", "hidden") === true, "dopo «Nascondi» il riquadro resta aperto");
+  check(!created.some((s) => s.textContent === " brutta frase"), "dopo «Nascondi» il messaggio di Anna si vede ancora");
+  check(JSON.parse(localStore.get("trans.blocked") || "[]").includes(annaId), "la scelta di nascondere non resta sul dispositivo");
+  check(table.chat.length === 1, "nascondere ha toccato la chat degli altri");
+
+  // Il suo posto sul tavolo apre lo stesso riquadro: da li' si segnala.
+  const seat = created.find((s) => typeof s.className === "string" && s.className.startsWith("player-seat")
+    && String(s.innerHTML).includes("Anna"));
+  check(seat && typeof seat.onclick === "function", "toccando Anna sul tavolo non si apre niente");
+  const openSeat = () => (seat && typeof seat.onclick === "function" ? seat.onclick() : null);
+  openSeat();
+  check(prop("btnBlock", "textContent") === "Mostra di nuovo i suoi messaggi", "manca il modo di rivedere i suoi messaggi");
+  loc.href = "";
+  click("btnReport");
+  const mail = String(loc.href || "");
+  check(mail.startsWith("mailto:luigidantonii98@gmail.com?subject="), `«Segnala» non prepara l'email allo sviluppatore: ${mail.slice(0, 60)}`);
+  const text = decodeURIComponent(mail);
+  check(text.includes("Anna") && text.includes("brutta frase") && text.includes("ABCD"),
+        "l'email di segnalazione non dice chi, cosa e a quale tavolo");
+
+  // Escludere chiede conferma: senza, non succede niente.
+  openSeat();
+  globalThis.confirm = () => false;
+  click("btnExclude");
+  check(table.seats[1].id === annaId && !annaInbox.some((m) => m.fatal), "Anna e' stata esclusa senza conferma");
+  globalThis.confirm = () => true;
+  click("btnExclude");
+  check(annaInbox.some((m) => m.type === "error" && m.fatal), "Anna non ha saputo di essere stata esclusa");
+  check(table.seats[1].isBot && table.seats[1].id !== annaId && table.chat.length === 0,
+        "dopo l'esclusione il posto di Anna non e' passato a un bot, o i suoi messaggi restano");
+
+  // I miei messaggi non hanno il pulsante: non ci si segnala da soli.
+  created.length = 0;
+  element("chatInput").value = "ciao";
+  prop("chatForm", "onsubmit")({ preventDefault() {} });
+  check(created.some((s) => s.textContent === "Luigi:") && !created.some((s) => s.className === "chat-who"),
+        "il mio nome nel diario apre il riquadro per segnalarmi");
+}
 
 // Una mossa di chi tocca: l'umano con la prima mossa legale, il bot col suo cervello.
 function step() {

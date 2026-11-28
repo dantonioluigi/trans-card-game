@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from trans.engine import IllegalMove
 from trans.rules import GameMode
 
-from .room import Room, RoomError, RoomRegistry
+from .room import Room, RoomError, RoomRegistry, kicked
 
 log = logging.getLogger("trans")
 
@@ -133,8 +133,17 @@ async def index() -> FileResponse:
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
-async def _fail(ws: WebSocket, message: str) -> None:
-    await ws.send_json({"type": "error", "message": message})
+async def _fail(ws: WebSocket, message: str, fatal: bool = False) -> None:
+    await ws.send_json({"type": "error", "message": message, **({"fatal": True} if fatal else {})})
+
+
+async def _expel(socket: object) -> None:
+    """Chi l'host ha escluso: gli si dice perche', poi si chiude il collegamento."""
+    try:
+        await _fail(socket, str(kicked()), fatal=True)
+        await socket.close(code=1000)
+    except Exception:  # gia' caduto: non cambia niente
+        pass
 
 
 @app.websocket("/ws")
@@ -183,7 +192,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     room = registry.get_or_create(msg.get("room"))
                     seat = room.join(msg.get("player_id"), msg.get("name"), ws, msg.get("secret"))
                 except RoomError as exc:
-                    await _fail(ws, str(exc))
+                    await _fail(ws, str(exc), exc.fatal)
                     room = None
                     continue
                 player_id = seat.id
@@ -206,12 +215,13 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 continue
 
             # ------------------------------------------------------- azioni
+            expelled = None
             try:
                 async with room.lock:
                     if kind == "add_bot":
                         room.add_bot(player_id, _text(msg, "level", "normale"))
                     elif kind == "remove_player":
-                        room.remove_seat(player_id, _text(msg, "player_id"))
+                        expelled = room.remove_seat(player_id, _text(msg, "player_id"))
                     elif kind == "set_mode":
                         room.set_mode(player_id, _text(msg, "mode", "fast"))
                     elif kind == "start":
@@ -240,6 +250,8 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 await _fail(ws, str(exc) or "mossa non valida")
                 continue
 
+            if expelled is not None:
+                await _expel(expelled)
             await room.broadcast()
             room.pump()
 

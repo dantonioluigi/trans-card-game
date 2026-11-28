@@ -34,6 +34,7 @@ const TURN_FETCH_TIMEOUT = 6000; // credenziali del relay
 // solo per chi sparisce senza chiudere, e li' mezzo minuto basta.
 const PING_EVERY = 10000;
 const SILENCE_LIMIT = 30000;     // oltre, chi tace e' considerato uscito
+const EXPEL_CLOSE_DELAY = 1500;  // il tempo per far arrivare il motivo a chi e' escluso
 
 // Piu' di uno, di fornitori diversi: se uno e' giu' non si resta ciechi.
 const STUN_SERVERS = [
@@ -267,7 +268,15 @@ function hostTable(handlers) {
       bucket: new TokenBucket(RATE_BURST, RATE_PER_SECOND),
       banned: false,
       conn,
-      sink: (msg) => post(guest, msg),
+      sink: (msg) => {
+        post(guest, msg);
+        // Escluso dall'host: non lo si ascolta piu' e, lasciato al motivo il tempo
+        // di arrivare, si chiude. Se non si chiude da solo, non tiene la connessione.
+        if (msg && msg.type === "error" && msg.fatal && guest.playerId) {
+          guest.banned = true;
+          setTimeout(() => conn.close(), EXPEL_CLOSE_DELAY);
+        }
+      },
     };
     guests.add(guest);
 

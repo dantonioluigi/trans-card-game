@@ -135,3 +135,20 @@ def test_le_licenze_viaggiano_con_sito_e_app():
         dist = build(*args)
         assert (dist / "licenze.html").read_text(encoding="utf-8") == page
         assert '<a href="licenze.html" data-i18n="home.licenses">' in (dist / "index.html").read_text(encoding="utf-8")
+
+
+def test_i_termini_si_accettano_prima_di_entrare_in_un_tavolo():
+    # Google Play chiede, a chi ha una chat, termini con le regole di comportamento
+    # da accettare prima di scrivere: la pagina va in entrambe le build e la home
+    # dice, sopra i link, che entrando in un tavolo li si accetta.
+    page = (ROOT / "site" / "termini.html").read_text(encoding="utf-8")
+    assert 'id="it"' in page and 'id="en"' in page and "mailto:" in page
+    assert "Segnala" in page and "escludere" in page  # gli strumenti di cui parlano i termini
+    # Nell'app l'informativa non c'e' (sta online): il link deve essere quello pubblico.
+    assert 'href="https://dantonioluigi.github.io/trans-card-game/privacy.html"' in page
+    assert "<script" not in page.lower() and not re.search(r'\s(src|srcset)\s*=', page)
+    for args in ((), ("--app",)):
+        dist = build(*args)
+        assert (dist / "termini.html").read_text(encoding="utf-8") == page
+        index = (dist / "index.html").read_text(encoding="utf-8")
+        assert 'data-i18n-html="home.accept"' in index and '<a href="termini.html">Termini</a>' in index

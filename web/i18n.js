@@ -52,12 +52,38 @@
     "home.looking": ["Cerco il tavolo {room}…", "Looking for table {room}…"],
     "home.opening": ["Apro il tavolo…", "Opening the table…"],
     "home.licenses": [null, "Licenses"],
+    "home.accept": [null, 'By creating or joining a table you accept the <a href="termini.html">Terms</a>.'],
     "toast.name": ["Scrivi il tuo nome.", "Enter your name."],
     "toast.code": ["Il codice tavolo ha 4 caratteri.", "The table code has 4 characters."],
     "toast.copied": ["Link copiato: {url}", "Link copied: {url}"],
     "prompt.copy": ["Copia il link:", "Copy the link:"],
     "conn.closed": ["connessione chiusa", "connection closed"],
     "conn.lost": [null, "Connection lost — retrying…"],
+
+    /* riquadro del giocatore: nascondere, segnalare, escludere */
+    "player.open": ["Opzioni per {name}", "Options for {name}"],
+    "player.sub": [
+      "Se scrive o si chiama in modo offensivo puoi nascondere i suoi messaggi, solo per te, o segnalarlo.",
+      "If they write or use an offensive name you can hide their messages, just for you, or report them.",
+    ],
+    "player.sub_host": [
+      "Se scrive o si chiama in modo offensivo puoi nascondere i suoi messaggi, segnalarlo o escluderlo dal tavolo.",
+      "If they write or use an offensive name you can hide their messages, report them or remove them from the table.",
+    ],
+    "player.block": ["Nascondi i suoi messaggi", "Hide their messages"],
+    "player.unblock": ["Mostra di nuovo i suoi messaggi", "Show their messages again"],
+    "player.report": [null, "Report"],
+    "player.exclude": [null, "Remove from the table"],
+    "player.exclude_confirm": [
+      "Escludere {name} dal tavolo? Non potrà rientrare in questa partita.",
+      "Remove {name} from the table? They won't be able to rejoin this game.",
+    ],
+    "report.subject": ["Segnalazione da Dichiaro, tavolo {room}", "Report from Dichiaro, table {room}"],
+    "report.body": [
+      "Giocatore segnalato: {name}\nTavolo: {room}\nQuando: {when}\n\nCosa è successo (scrivilo qui):\n\n\nUltimi messaggi di {name}:\n{said}\n",
+      "Reported player: {name}\nTable: {room}\nWhen: {when}\n\nWhat happened (write it here):\n\n\nLatest messages from {name}:\n{said}\n",
+    ],
+    "report.nothing": ["(nessun messaggio in chat)", "(no chat messages)"],
 
     /* le carte lette ad alta voce dai lettori di schermo */
     "card.name": ["{rank} di {suit}", "{rank} of {suit}"],
@@ -290,7 +316,8 @@
     ["tavolo pieno (max {n} giocatori)", "table full (max {n} players)"],
     ["livello sconosciuto: {level}", "unknown level: {level}"],
     ["giocatore non trovato", "player not found"],
-    ["puoi rimuovere solo i bot", "you can only remove bots"],
+    ["chi ha creato il tavolo ti ha escluso", "the person who created the table removed you"],
+    ["{name} gioca al posto di chi e' stato escluso.", "{name} plays in place of the removed player."],
     ["modalita' sconosciuta: {mode}", "unknown mode: {mode}"],
     ["modalita' sconosciuta", "unknown mode"],
     ["servono almeno {n} giocatori (aggiungi un bot)", "you need at least {n} players (add a bot)"],
