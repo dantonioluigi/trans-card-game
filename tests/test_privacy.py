@@ -38,3 +38,20 @@ def test_la_pagina_non_carica_nulla_da_fuori():
     assert "<script" not in PAGE.lower()
     assert not re.search(r'\s(src|srcset)\s*=', PAGE, re.IGNORECASE)
     assert "@import" not in PAGE and "url(" not in PAGE
+
+
+def test_contro_i_bot_serve_comunque_la_rete():
+    # room.js ha un tavolo locale (localTable), ma l'interfaccia non lo apre mai: ogni
+    # tavolo, anche solo coi bot, passa dal servizio di collegamento. L'informativa
+    # diceva il contrario; se un giorno l'app aprira' tavoli locali, si riscrive.
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    if "local: true" not in app:
+        assert "non serve la rete" not in PAGE and "no network is" not in PAGE
+        assert "anche solo contro i bot" in PAGE and "even one with only bots" in PAGE
+
+
+def test_il_titolare_e_chi_firma_la_licenza():
+    # Il GDPR chiede l'identita' del titolare: e' la stessa persona del file LICENSE.
+    licence = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    holder = re.search(r"Copyright \(c\) \d{4} (.+)", licence).group(1).strip()
+    assert holder in PAGE

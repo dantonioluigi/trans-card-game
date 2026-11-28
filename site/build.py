@@ -104,9 +104,17 @@ LOBBY_NOTE = """      <p class="hint warn" id="p2pHostNote" data-i18n="lobby.hos
 """
 
 def home_links() -> str:
-    """Il link all'informativa sulla privacy, sotto la nota della home."""
-    href = SITE_URL + "privacy.html" if APP else "privacy.html"
-    return f'    <p class="tagline small links"><a href="{href}">Privacy</a></p>\n'
+    """I link alla privacy e alle licenze, sotto la nota della home.
+
+    Nell'app la privacy apre il sito pubblico (Play ne vuole un indirizzo raggiungibile da
+    fuori); le licenze invece viaggiano dentro l'app, come chiedono MIT e Apache 2.0, e il
+    tasto indietro riporta al gioco.
+    """
+    privacy = SITE_URL + "privacy.html" if APP else "privacy.html"
+    return (
+        f'    <p class="tagline small links"><a href="{privacy}">Privacy</a>'
+        ' <a href="licenze.html" data-i18n="home.licenses">Licenze</a></p>\n'
+    )
 
 
 EXTRA_CSS = """
@@ -303,6 +311,8 @@ def main() -> None:
     # La licenza MIT chiede che l'avviso viaggi con la libreria: il file minimizzato
     # non ha l'intestazione, quindi il testo va distribuito accanto, sito e app.
     shutil.copy2(SITE / "vendor" / "peerjs-LICENSE", DIST / "peerjs-LICENSE.txt")
+    # Le licenze di tutto quello che viaggia con il sito e con l'app.
+    shutil.copy2(SITE / "licenze.html", DIST / "licenze.html")
     if not APP:
         shutil.copy2(ROOT / "docs" / "social.png", DIST / "anteprima.png")
 

@@ -60,6 +60,7 @@
     heldUntil: 0,
     holdTimer: null,
     lastTrick: null,   // la presa mostrata nel riquadro "Ultima presa", se aperto
+    handByKeyboard: false, // l'ultima carta e' stata giocata da tastiera
   };
 
   /* ------------------------------------------------------------ carte -- */
@@ -80,11 +81,22 @@
     return Number.isFinite(n) ? String(Math.trunc(n)) : "0";
   }
 
+  // Per chi usa un lettore di schermo: "Fante di picche", non "J ♠ ♠ J ♠".
+  const RANK_KEYS = { J: "rank.jack", Q: "rank.queen", K: "rank.king", A: "rank.ace" };
+  const SUIT_KEYS = { H: "suit.hearts", D: "suit.diamonds", C: "suit.clubs", S: "suit.spades" };
+
+  function cardName(rank, suit) {
+    if (!SUIT_KEYS[suit]) return "?";
+    return t("card.name", { rank: RANK_KEYS[rank] ? t(RANK_KEYS[rank]) : rank, suit: t(SUIT_KEYS[suit]) });
+  }
+
   function cardEl(code, classes = "") {
     const { rank, suit } = parseCode(code);
     const el = document.createElement("div");
     el.className = "card " + (RED.has(suit) ? "red " : "") + classes;
     el.dataset.card = code;
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", cardName(rank, suit));
     const symbol = SUITS[suit] || "?";
     el.innerHTML =
       `<span class="corner"><span>${rank}</span><span>${symbol}</span></span>` +
@@ -101,6 +113,8 @@
   function backEl() {
     const el = document.createElement("div");
     el.className = "card back";
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", t("card.back"));
     return el;
   }
 
@@ -491,6 +505,9 @@
 
   function renderHand(g) {
     const hand = $("hand");
+    // Ogni ridisegno ricrea le carte: chi gioca da tastiera deve restare dov'era.
+    const active = document.activeElement;
+    const focused = active && active.dataset && hand.contains(active) ? active.dataset.card : null;
     hand.innerHTML = "";
     const status = $("handStatus");
 
@@ -502,12 +519,31 @@
 
     const legal = new Set(g.legal_cards);
     const myTurn = g.phase === "playing" && legal.size > 0;
+    let first = null;
+    let restored = false;
     g.hand.forEach((code) => {
       const playable = legal.has(code);
       const el = cardEl(code, myTurn ? (playable ? "playable" : "blocked") : "");
-      if (myTurn && playable) el.onclick = () => send({ type: "play", card: code });
+      if (myTurn && playable) {
+        el.onclick = () => { app.handByKeyboard = false; send({ type: "play", card: code }); };
+        // Da tastiera: Tab porta sulle carte giocabili, Invio o spazio le giocano.
+        el.tabIndex = 0;
+        el.setAttribute("role", "button");
+        el.onkeydown = (e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          app.handByKeyboard = true;
+          send({ type: "play", card: code });
+        };
+        first = first || el;
+      }
       hand.appendChild(el);
+      if (code === focused && el.tabIndex === 0) { el.focus(); restored = true; }
     });
+    // Chi ha giocato da tastiera, al turno dopo si ritrova sulla prima carta giocabile
+    // invece di ripartire col Tab dalla barra in alto.
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (!restored && first && app.handByKeyboard && lost) first.focus();
 
     status.innerHTML = handStatusText(g, myTurn);
   }

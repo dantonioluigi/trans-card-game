@@ -58,7 +58,12 @@ const define = (name, value) => Object.defineProperty(globalThis, name, { value,
 define("window", globalThis);
 define("document", {
   getElementById: element,
-  createElement: () => { const store = {}; created.push(store); return ghost(store); },
+  createElement: () => {
+    const store = { dataset: {} };
+    store.setAttribute = (name, value) => { store["attr:" + name] = String(value); };
+    created.push(store);
+    return ghost(store);
+  },
   querySelector: () => ghost({ href: "" }),
   querySelectorAll: () => [],
   addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
@@ -270,10 +275,44 @@ check(await until(() => prop("btnLastTrick", "hidden") === false, 500), "chiusa 
   check(prop("lastTrickOverlay", "hidden") === true, "\"Chiudi\" non chiude il riquadro dell'ultima presa");
 }
 
+/* ------------------------------------------------------------- da tastiera */
+
+// La prima carta dell'umano si gioca come farebbe chi non usa il mouse: Tab per
+// arrivarci, Invio per giocarla. E deve avere un nome per i lettori di schermo.
+function playFromKeyboard(mine) {
+  created.length = 0;
+  I18N.toggle(); I18N.toggle(); // ridisegna la mano e torna all'italiano
+  const target = mine.legal_cards[0];
+  const el = created.filter((s) => s.dataset.card === target && s.tabIndex === 0).pop();
+  check(el, `la carta giocabile ${target} non si raggiunge col Tab`);
+  if (!el) return step();
+  check(el["attr:role"] === "button", "la carta giocabile non si presenta come pulsante");
+  const label = el["attr:aria-label"] || "";
+  check(/^(\d+|Fante|Donna|Re|Asso) di (cuori|quadri|fiori|picche)$/.test(label), `nome della carta per i lettori di schermo: "${label}"`);
+  const blocked = created.filter((s) => typeof s.className === "string" && s.className.includes("blocked"));
+  check(blocked.every((s) => s.tabIndex !== 0), "una carta che non si puo' giocare si raggiunge col Tab");
+
+  const before = mine.hand.length;
+  el.onkeydown({ key: "a", preventDefault() {} });
+  check(table.snapshotFor(table.hostId).game.hand.length === before, "un tasto qualsiasi ha giocato la carta");
+  let prevented = false;
+  el.onkeydown({ key: "Enter", preventDefault() { prevented = true; } });
+  const after = table.snapshotFor(table.hostId).game;
+  check(after.hand.length === before - 1 && !after.hand.includes(target), "Invio sulla carta giocabile non l'ha giocata");
+  check(prevented, "Invio sulla carta deve fermare l'azione predefinita del browser");
+}
+
 // Si gioca fino in fondo.
 let sawNewRound = false;
+let keyboardPlayed = false;
 while (!table.game.isOver) {
   if (++guard > 20000) throw new Error("la partita non finisce");
+  const mine = table.snapshotFor(table.hostId).game;
+  if (!keyboardPlayed && mine.legal_cards.length) {
+    keyboardPlayed = true;
+    playFromKeyboard(mine);
+    continue;
+  }
   const passing = table.game.phase === "round_over";
   step();
   // Col round nuovo la presa di prima non vale piu': il pulsante sparisce.
@@ -283,6 +322,7 @@ while (!table.game.isOver) {
   }
 }
 
+check(keyboardPlayed, "all'umano non e' mai toccato giocare una carta");
 check(await until(() => prop("endOverlay", "hidden") === false), "a fine partita il pannello finale non si vede");
 check(prop("btnNewGame", "disabled") === false, "chi ha creato il tavolo non puo' tornare alla lobby");
 

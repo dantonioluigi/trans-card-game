@@ -116,3 +116,22 @@ def test_l_ultima_presa_c_e_ma_non_si_vede_finche_non_serve():
         html = (build(*args) / "index.html").read_text(encoding="utf-8")
         assert 'id="btnLastTrick" type="button" data-i18n="last.button" hidden' in html
         assert 'id="lastTrickOverlay" hidden' in html
+
+
+def test_le_licenze_viaggiano_con_sito_e_app():
+    # MIT e Apache 2.0 chiedono che l'avviso accompagni il software: la pagina va in
+    # entrambe le build ed e' linkata dalla home. Le librerie native le controlla
+    # app/check_licenses.py sull'APK, in CI.
+    page = (ROOT / "site" / "licenze.html").read_text(encoding="utf-8")
+    package = json.loads((ROOT / "app" / "package.json").read_text(encoding="utf-8"))
+    for dep in package["dependencies"]:
+        assert dep in page, f"{dep} e' nell'app ma non nella pagina delle licenze"
+    peerjs = (ROOT / "site" / "vendor" / "peerjs-LICENSE").read_text(encoding="utf-8")
+    assert peerjs.splitlines()[0] in page
+    assert "Version 2.0, January 2004" in page and "Apache Cordova" in page
+    # Come l'informativa: solo testo, niente da caricare da fuori.
+    assert "<script" not in page.lower() and not re.search(r'\s(src|srcset)\s*=', page)
+    for args in ((), ("--app",)):
+        dist = build(*args)
+        assert (dist / "licenze.html").read_text(encoding="utf-8") == page
+        assert '<a href="licenze.html" data-i18n="home.licenses">' in (dist / "index.html").read_text(encoding="utf-8")

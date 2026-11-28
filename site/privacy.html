@@ -42,12 +42,13 @@
   <!-- ===================================================================== IT -->
   <section id="it" lang="it">
     <h1>DICHIARO</h1>
-    <p class="dim">Informativa sulla privacy · ultimo aggiornamento: 24 novembre 2026</p>
+    <p class="dim">Informativa sulla privacy · ultimo aggiornamento: 28 novembre 2026</p>
 
     <p>Dichiaro è un gioco di carte («Tra Re e Asso, non sbagliare»: un mix tra tresette e
     briscola) che si gioca contro i bot o online con altre persone. Questa informativa vale per
     l'app Android (<code>io.github.dantonioluigi.dichiaro</code>) e per la versione web.
-    Lo sviluppa e lo pubblica <strong>dantonioluigi</strong>, sviluppatore indipendente
+    Lo sviluppa e lo pubblica <strong>Luigi D'Antonio</strong> (dantonioluigi), sviluppatore
+    indipendente, che è il titolare del trattamento per quello che descrive questa pagina
     (contatto: <a href="mailto:luigidantonii98@gmail.com">luigidantonii98@gmail.com</a>).</p>
 
     <div class="box">
@@ -64,36 +65,61 @@
     Android (Info app → Spazio di archiviazione → Cancella dati), disinstallando l'app o
     svuotando i dati del sito nel browser.</p>
 
-    <h2>2. Quando giochi online</h2>
+    <h2>2. Quando giochi</h2>
     <ul>
-      <li><strong>Contro i bot</strong> tutto avviene sul dispositivo e non serve la rete.</li>
+      <li><strong>Ogni tavolo, anche solo contro i bot,</strong> si apre attraverso il servizio di
+      collegamento qui sotto, quindi serve la rete. I bot girano sul tuo dispositivo, ma il tavolo
+      deve restare raggiungibile da chi ha il codice, anche a partita iniziata.</li>
       <li><strong>Con altre persone</strong> i dispositivi si collegano direttamente fra loro
       (WebRTC). Chi crea il tavolo, l'<em>host</em>, fa da arbitro: il suo dispositivo riceve il
       nome, le mosse e i messaggi di chat (se la chat è disponibile) di tutti i giocatori e li
       inoltra agli altri. Essendo il collegamento diretto, l'host può tecnicamente vedere gli
       indirizzi IP degli altri giocatori. Gioca solo con persone di cui ti fidi.</li>
-      <li><strong>Servizio di collegamento PeerJS</strong> (<code>0.peerjs.com</code>, gestito da
-      terzi): serve a far incontrare i dispositivi. Riceve il tuo indirizzo IP e un
-      identificativo casuale legato al tavolo. Non vede le mosse né la chat.</li>
+      <li><strong>Servizio di collegamento PeerJS</strong> (<code>0.peerjs.com</code>): il server
+      gratuito del progetto open source PeerJS, che fa incontrare i dispositivi. Riceve il tuo
+      indirizzo IP e un identificativo casuale legato al tavolo; non vede le mosse né la chat. La
+      documentazione del progetto non dice chi gestisca questo server né dove si trovi; dice che
+      il <a href="https://github.com/peers/peerjs-server/blob/master/PRIVACY.md">software del
+      server</a> tiene indirizzo IP e identificativo solo in memoria, finché sei collegato e per
+      circa un minuto dopo.</li>
       <li><strong>Server STUN</strong> di Google (<code>stun.l.google.com</code>,
       <code>stun1.l.google.com</code>) e di Cloudflare (<code>stun.cloudflare.com</code>):
       servono a scoprire il tuo indirizzo pubblico e ricevono il tuo indirizzo IP.</li>
-      <li><strong>Relay TURN</strong>, se attivo in quella versione dell'app: quando due reti non
-      riescono a parlarsi direttamente, inoltra il traffico di gioco, che è cifrato; il gestore del
-      relay vede gli indirizzi IP e la quantità di dati, non il contenuto. Anche il servizio che
-      fornisce le credenziali del relay riceve il tuo indirizzo IP quando le richiedi.</li>
+      <li><strong>Relay TURN di Metered</strong> (Next Path Software Consulting Inc., Ontario,
+      Canada): quando due reti non riescono a parlarsi direttamente, inoltra il traffico di gioco,
+      che è cifrato. Vede gli indirizzi IP, gli orari e la quantità di dati, non il contenuto.
+      Secondo la sua <a href="https://www.metered.ca/privacy">informativa</a> conserva questi dati
+      per 30 giorni e li tratta per conto di chi usa il servizio. Se le credenziali del relay
+      vengono chieste a un servizio a parte, anche quel servizio riceve il tuo indirizzo IP.</li>
     </ul>
     <p>Lo sviluppatore non riceve né conserva nessuno di questi dati. Nome e messaggi dei tavoli
     esistono solo nella memoria dei dispositivi dei giocatori finché la partita è aperta. Non
     inserire nel nome o in chat informazioni personali che non vuoi condividere con gli altri
     giocatori.</p>
 
-    <h2>3. Pubblicità</h2>
+    <h2>3. Perché, per quanto tempo e dove</h2>
+    <ul>
+      <li><strong>Perché.</strong> Questi dati servono solo a far funzionare la partita che chiedi
+      di giocare: la base giuridica è l'esecuzione del servizio richiesto (art. 6, par. 1, lett. b
+      del GDPR). I dati salvati sul dispositivo (punto 1) sono strettamente necessari al
+      funzionamento, quindi non serve il consenso.</li>
+      <li><strong>Per quanto tempo.</strong> I dati sul dispositivo restano finché non li cancelli.
+      Nome, mosse e chat del tavolo spariscono quando la partita si chiude. I servizi di
+      collegamento li tengono secondo le loro regole (Metered, per esempio, per 30 giorni).</li>
+      <li><strong>Dove.</strong> Alcuni di questi servizi hanno sede o server fuori dall'Unione
+      europea: Google, Cloudflare e GitHub negli Stati Uniti, Metered in Canada, a cui l'UE
+      riconosce un livello di protezione adeguato; il relay può usare server anche in altri paesi.
+      Per Google, Cloudflare, GitHub e Metered i trasferimenti si basano sugli strumenti previsti
+      dal GDPR descritti nelle loro informative; per il server PeerJS la documentazione non lo
+      dice.</li>
+    </ul>
+
+    <h2>4. Pubblicità</h2>
     <p>L'app e il sito <strong>non mostrano pubblicità</strong> e non contengono librerie
     pubblicitarie o di tracciamento. Non viene raccolto né usato l'identificativo pubblicitario
     di Android.</p>
 
-    <h2>4. Cosa non facciamo</h2>
+    <h2>5. Cosa non facciamo</h2>
     <p>Non usiamo statistiche d'uso né strumenti che segnalano gli errori. Non chiediamo né
     leggiamo posizione, contatti, microfono, fotocamera, foto o file. Non vendiamo dati. La
     schermata resta accesa mentre giochi (funzione «schermo sempre acceso»), senza raccogliere
@@ -101,34 +127,37 @@
     <p><strong>Aggiornamenti.</strong> Nell'app Android, per sapere se esiste una versione più
     recente, l'app lo chiede a Google Play: la richiesta la gestisce Play, con le regole di
     Google, e non passa da noi. Lo sviluppatore non riceve nulla.</p>
+    <p><strong>Statistiche di Google Play.</strong> Come per ogni app, Google Play mostra allo
+    sviluppatore statistiche aggregate (installazioni, valutazioni) e i rapporti sugli arresti
+    anomali degli utenti che hanno scelto di condividerli con Google nelle impostazioni di
+    Android. Li raccoglie Google, non l'app.</p>
 
-    <h2>5. Versione web</h2>
+    <h2>6. Versione web</h2>
     <p>La versione web è ospitata su GitHub Pages: GitHub può registrare gli indirizzi IP dei
     visitatori, secondo la propria
     <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">informativa</a>.
     Il sito non usa cookie; usa la memoria locale del browser come descritto al punto 1.</p>
 
-    <h2>6. Minori</h2>
+    <h2>7. Minori</h2>
     <p>L'app non è rivolta ai bambini e non raccoglie consapevolmente dati di bambini. Se ritieni
     che un minore abbia usato l'app in modo non adatto alla sua età, scrivi al contatto qui
     sotto.</p>
 
-    <h2>7. I tuoi diritti</h2>
+    <h2>8. I tuoi diritti</h2>
     <p>Lo sviluppatore non conserva dati personali tuoi: nome e identificativi stanno sul tuo
     dispositivo e li gestisci tu (punto 1). Per i dati trattati da Google, dai servizi di
     collegamento e da GitHub, valgono le loro informative e i loro canali. Se ti applica il
     GDPR hai il diritto di accedere ai dati che ti riguardano, correggerli, cancellarli,
-    limitarne il trattamento, opporti, portarli altrove e revocare il consenso dato in qualsiasi
-    momento. Puoi scrivermi al contatto qui sotto e, se vuoi, presentare reclamo
+    limitarne il trattamento, opporti e portarli altrove. Puoi scrivermi al contatto qui sotto e, se vuoi, presentare reclamo
     all'autorità di controllo: in Italia il
     <a href="https://www.garanteprivacy.it">Garante per la protezione dei dati personali</a>.</p>
 
-    <h2>8. Modifiche</h2>
+    <h2>9. Modifiche</h2>
     <p>Se l'app cambia il modo in cui tratta i dati, questa pagina viene aggiornata prima del
     rilascio e la data in alto cambia.</p>
 
-    <h2>9. Contatti</h2>
-    <p><a href="mailto:luigidantonii98@gmail.com">luigidantonii98@gmail.com</a></p>
+    <h2>10. Contatti</h2>
+    <p>Luigi D'Antonio · <a href="mailto:luigidantonii98@gmail.com">luigidantonii98@gmail.com</a></p>
   </section>
 
   <hr>
@@ -136,12 +165,13 @@
   <!-- ===================================================================== EN -->
   <section id="en" lang="en">
     <h1>DICHIARO</h1>
-    <p class="dim">Privacy policy · last updated: November 24, 2026</p>
+    <p class="dim">Privacy policy · last updated: November 28, 2026</p>
 
     <p>Dichiaro is a card game (“Tra Re e Asso, non sbagliare”: a mix of the Italian games
     tresette and briscola) that you play against bots or online with other people. This policy
     covers the Android app (<code>io.github.dantonioluigi.dichiaro</code>) and the web version.
-    It is developed and published by <strong>dantonioluigi</strong>, an independent developer
+    It is developed and published by <strong>Luigi D'Antonio</strong> (dantonioluigi), an
+    independent developer, who is the data controller for what this page describes
     (contact: <a href="mailto:luigidantonii98@gmail.com">luigidantonii98@gmail.com</a>).</p>
 
     <div class="box">
@@ -156,67 +186,94 @@
     no account. You can delete it from Android settings (App info → Storage → Clear data), by
     uninstalling the app, or by clearing the site data in your browser.</p>
 
-    <h2>2. When you play online</h2>
+    <h2>2. When you play</h2>
     <ul>
-      <li><strong>Against bots</strong> everything happens on the device and no network is
-      needed.</li>
+      <li><strong>Every table, even one with only bots,</strong> is opened through the connection
+      service below, so a network connection is needed. The bots run on your device, but the
+      table must stay reachable by anyone with the code, even after the game has started.</li>
       <li><strong>With other people</strong> the devices connect directly to each other
       (WebRTC). The person who creates the table, the <em>host</em>, acts as referee: their
       device receives every player's name, moves and chat messages (if chat is available) and
       forwards them to the others. Because the connection is direct, the host can technically
       see the other players' IP addresses. Only play with people you trust.</li>
-      <li><strong>PeerJS connection service</strong> (<code>0.peerjs.com</code>, run by a third
-      party): it introduces the devices to each other. It receives your IP address and a random
-      identifier tied to the table. It does not see moves or chat.</li>
+      <li><strong>PeerJS connection service</strong> (<code>0.peerjs.com</code>): the free server
+      of the open-source PeerJS project, which introduces the devices to each other. It receives
+      your IP address and a random identifier tied to the table; it does not see moves or chat.
+      The project's documentation does not say who runs this server or where it is located; it
+      says the <a href="https://github.com/peers/peerjs-server/blob/master/PRIVACY.md">server
+      software</a> keeps the IP address and identifier only in memory, while you are connected
+      and for about a minute afterwards.</li>
       <li><strong>STUN servers</strong> by Google (<code>stun.l.google.com</code>,
       <code>stun1.l.google.com</code>) and Cloudflare (<code>stun.cloudflare.com</code>): they
       help discover your public address and receive your IP address.</li>
-      <li><strong>TURN relay</strong>, if enabled in that version of the app: when two networks
-      cannot reach each other directly, it forwards the game traffic, which is encrypted; the
-      relay operator sees IP addresses and data volume, not the content. The service that issues
-      the relay credentials also receives your IP address when you request them.</li>
+      <li><strong>Metered TURN relay</strong> (Next Path Software Consulting Inc., Ontario,
+      Canada): when two networks cannot reach each other directly, it forwards the game traffic,
+      which is encrypted. It sees IP addresses, times and data volume, not the content. According
+      to its <a href="https://www.metered.ca/privacy">privacy policy</a> it keeps this data for
+      30 days and processes it on behalf of whoever uses the service. If the relay credentials are
+      requested from a separate service, that service also receives your IP address.</li>
     </ul>
     <p>The developer does not receive or keep any of this data. Names and messages of a table
     exist only in the memory of the players' devices while the game is open. Do not put
     personal information in your name or in chat if you do not want other players to see it.</p>
 
-    <h2>3. Advertising</h2>
+    <h2>3. Why, for how long and where</h2>
+    <ul>
+      <li><strong>Why.</strong> This data is used only to run the game you ask to play: the legal
+      basis is the performance of the service you request (Article 6(1)(b) GDPR). The data stored
+      on your device (section 1) is strictly necessary for the app to work, so no consent is
+      needed.</li>
+      <li><strong>For how long.</strong> Data on your device stays until you delete it. A table's
+      names, moves and chat disappear when the game closes. The connection services keep data
+      under their own rules (Metered, for example, for 30 days).</li>
+      <li><strong>Where.</strong> Some of these services are based, or have servers, outside the
+      European Union: Google, Cloudflare and GitHub in the United States, Metered in Canada, which
+      the EU recognises as providing adequate protection; the relay may also use servers in other
+      countries. For Google, Cloudflare, GitHub and Metered, transfers rely on the GDPR mechanisms
+      described in their privacy policies; for the PeerJS server the documentation does not
+      say.</li>
+    </ul>
+
+    <h2>4. Advertising</h2>
     <p>The app and the website <strong>show no ads</strong> and contain no advertising or
     tracking libraries. Android's advertising ID is neither collected nor used.</p>
 
-    <h2>4. What we do not do</h2>
+    <h2>5. What we do not do</h2>
     <p>We use no usage analytics and no crash-reporting tools. We do not ask for or read your
     location, contacts, microphone, camera, photos or files. We do not sell data. The screen
     stays on while you play (a “keep screen awake” feature), without collecting anything.</p>
     <p><strong>Updates.</strong> In the Android app, to find out whether a newer version exists,
     the app asks Google Play: the request is handled by Play, under Google's rules, and does not
     go through us. The developer receives nothing.</p>
+    <p><strong>Google Play statistics.</strong> As for every app, Google Play shows the developer
+    aggregate statistics (installs, ratings) and crash reports from users who chose to share
+    them with Google in their Android settings. Google collects them, not the app.</p>
 
-    <h2>5. Web version</h2>
+    <h2>6. Web version</h2>
     <p>The web version is hosted on GitHub Pages: GitHub may log visitors' IP addresses, under its own
     <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>.
     The site sets no cookies; it uses the browser's local storage as described in section 1.</p>
 
-    <h2>6. Children</h2>
+    <h2>7. Children</h2>
     <p>The app is not directed at children and does not knowingly collect data from children.
     If you believe a child has used the app in a way that is not suitable for their age, write to
     the contact below.</p>
 
-    <h2>7. Your rights</h2>
+    <h2>8. Your rights</h2>
     <p>The developer does not keep personal data about you: your name and identifiers are on
     your device and you control them (section 1). For data handled by Google, the connection
     services and GitHub, their own policies and channels apply. If the GDPR applies to you, you
-    have the right to access, correct, erase, restrict, object to, and port the data about you, and
-    to withdraw consent given at any time. You can write to me at the contact below and, if you
+    have the right to access, correct, erase, restrict, object to, and port the data about you.
+    You can write to me at the contact below and, if you
     wish, lodge a complaint with your supervisory authority; in Italy that is the
     <a href="https://www.garanteprivacy.it">Garante per la protezione dei dati personali</a>.</p>
 
-    <h2>8. Changes</h2>
+    <h2>9. Changes</h2>
     <p>If the app changes how it handles data, this page is updated before the release and the
     date at the top changes.</p>
 
-    <h2>9. Contact</h2>
-    <p><a href="mailto:luigidantonii98@gmail.com">luigidantonii98@gmail.com</a></p>
+    <h2>10. Contact</h2>
+    <p>Luigi D'Antonio · <a href="mailto:luigidantonii98@gmail.com">luigidantonii98@gmail.com</a></p>
   </section>
 </main>
 </body>

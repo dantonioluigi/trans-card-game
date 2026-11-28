@@ -112,6 +112,11 @@ jobs:
           TRANS_BROKER: ${{ vars.BROKER_URL }}
         run: bash app/build.sh
 
+      # MIT e Apache 2.0 chiedono che l'avviso viaggi con l'app: se un aggiornamento
+      # porta una libreria nativa nuova, la pagina delle licenze deve nominarla.
+      - name: le librerie dell'app sono tutte nella pagina delle licenze
+        run: python3 app/check_licenses.py app/dichiaro-*.apk
+
       - name: togli la chiave dal disco
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"

@@ -37,6 +37,10 @@ mostra le carte nell'ordine in cui sono state giocate, di chi sono e quale ha vi
 Compare dalla prima presa del round e sparisce al round nuovo. È solo grafica: le
 regole e il protocollo del tavolo non cambiano, quindi `PROTOCOL` resta com'è.
 
+**Da tastiera.** Si gioca anche senza mouse: Tab porta sulle carte che puoi giocare,
+Invio o spazio le giocano, e per dichiarare bastano le cifre e Invio. Le carte hanno
+un nome per i lettori di schermo («Fante di picche»).
+
 **Chi arriva tardi.** Per iniziare servono almeno due giocatori, quindi spesso si
 parte con dei bot. Chi entra col codice a partita già cominciata **prende il posto
 di un bot**, con le sue carte e il suo punteggio: nessuno resta fuori per aver
@@ -305,7 +309,11 @@ vede solo la stretta di mano: le carte poi viaggiano dirette.
 
 **Privacy.** In un collegamento peer-to-peer ogni giocatore può vedere l'indirizzo
 IP degli altri (è come funziona WebRTC), e il broker pubblico vede i codici dei
-tavoli e gli IP di chi si collega. Fra amici è irrilevante; con sconosciuti, no.
+tavoli e gli IP di chi si collega, anche per le partite solo contro i bot: ogni
+tavolo si apre dal broker, così chi ha il codice può entrare quando vuole. Fra amici
+è irrilevante; con sconosciuti, no. L'informativa (`site/privacy.html`) elenca tutti
+questi servizi, e `tests/test_privacy.py` fallisce se il codice ne usa uno che la
+pagina non nomina.
 
 **Fra reti diverse serve un relay.** Sulla stessa Wi‑Fi i browser si parlano
 direttamente. Da reti diverse spesso no — 4G, hotspot del telefono, reti
@@ -505,7 +513,7 @@ site/           versione senza server, per GitHub Pages
   vendor/       PeerJS, copia locale per l'app
   tests/        confronto JS↔Python e test dell'arbitro
 app/            involucro Android (Capacitor): config, icone, build.sh
-tests/          142 test su regole, engine, server, privacy, build del sito e versioni
+tests/          test su regole, engine, server, privacy, licenze, build del sito e versioni
 helm/           chart Kubernetes
 render.yaml     blueprint Render (va in radice, lo cerca lì)
 deploy/         fly.toml, docker-compose
@@ -569,7 +577,7 @@ node site/tests/limits.mjs           # limiti dell'host, tetto alla decompressio
 node site/tests/params.mjs           # parametri di prova solo in locale
 node site/tests/host.mjs             # l'host con un finto PeerJS: flood, furto del posto, versione
 node site/tests/i18n.mjs             # lingue: dizionario completo, ogni frase tradotta
-node site/tests/app.mjs              # web/app.js contro il tavolo vero: pannelli, ultima presa e avviso di aggiornamento
+node site/tests/app.mjs              # web/app.js contro il tavolo vero: pannelli, ultima presa, tastiera e avviso di aggiornamento
 python site/tests/make_messages.py   # se cambi una frase nel codice: rigenera messages.json
 ```
 
@@ -634,3 +642,10 @@ interrompe le partite in corso — è il prezzo di non avere un database.
 ## Licenza
 
 MIT — vedi [LICENSE](LICENSE).
+
+I componenti di terze parti (PeerJS nel sito; Capacitor, i suoi plugin, Apache
+Cordova, AndroidX, Kotlin e le librerie Google nell'app) e le loro licenze sono in
+[`site/licenze.html`](site/licenze.html), che viaggia con il sito e con l'app ed è
+linkata dalla home accanto a *Privacy*. `tests/test_build.py` controlla che ci siano
+tutte le dipendenze di `app/package.json`; in CI `app/check_licenses.py` guarda dentro
+l'APK e fallisce se Gradle ha portato una libreria che la pagina non nomina.

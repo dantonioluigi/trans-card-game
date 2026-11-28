@@ -378,6 +378,10 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 }
 .hand .card.playable { cursor: pointer; }
 .hand .card.playable:hover { transform: translateY(-12px); box-shadow: 0 12px 24px rgba(0, 0, 0, .5); }
+/* Da tastiera la carta scelta si alza come col mouse, e si vede dove si e'. */
+.hand .card.playable:focus-visible {
+  transform: translateY(-12px); outline: 3px solid var(--gold); outline-offset: 3px;
+}
 .hand .card.blocked { opacity: .42; filter: saturate(.5); }
 
 /* --- dichiarazione --- */

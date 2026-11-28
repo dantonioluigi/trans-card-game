@@ -51,12 +51,25 @@
     "home.p2p_note": [null, "No-server version: games go straight from browser to browser."],
     "home.looking": ["Cerco il tavolo {room}…", "Looking for table {room}…"],
     "home.opening": ["Apro il tavolo…", "Opening the table…"],
+    "home.licenses": [null, "Licenses"],
     "toast.name": ["Scrivi il tuo nome.", "Enter your name."],
     "toast.code": ["Il codice tavolo ha 4 caratteri.", "The table code has 4 characters."],
     "toast.copied": ["Link copiato: {url}", "Link copied: {url}"],
     "prompt.copy": ["Copia il link:", "Copy the link:"],
     "conn.closed": ["connessione chiusa", "connection closed"],
     "conn.lost": [null, "Connection lost — retrying…"],
+
+    /* le carte lette ad alta voce dai lettori di schermo */
+    "card.name": ["{rank} di {suit}", "{rank} of {suit}"],
+    "card.back": ["Carta coperta", "Face-down card"],
+    "rank.jack": ["Fante", "Jack"],
+    "rank.queen": ["Donna", "Queen"],
+    "rank.king": ["Re", "King"],
+    "rank.ace": ["Asso", "Ace"],
+    "suit.hearts": ["cuori", "hearts"],
+    "suit.diamonds": ["quadri", "diamonds"],
+    "suit.clubs": ["fiori", "clubs"],
+    "suit.spades": ["picche", "spades"],
 
     /* avviso di aggiornamento (solo app Android, da Play) */
     "update.title": [null, "An update is available"],
