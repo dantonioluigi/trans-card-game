@@ -35,6 +35,14 @@
     </div>
 
     <div class="panels">
+      <!-- Solo dove c'e' il tavolo nella pagina (sito statico e app): lo mostra app.js. -->
+      <div class="panel campaign-panel" id="campaignPanel" hidden>
+        <h2 data-i18n="camp.title">Campagna</h2>
+        <p class="hint" data-i18n="camp.panel_hint">Gioca da solo contro i bot, anche senza rete: sfide sempre più difficili e premi da sbloccare.</p>
+        <p class="camp-mini" id="campaignMini"></p>
+        <button class="primary" id="btnCampaign" type="button" data-i18n="camp.open">Apri la campagna</button>
+      </div>
+
       <div class="panel">
         <h2 data-i18n="home.new">Nuovo tavolo</h2>
         <label for="nameNew" data-i18n="home.name">Il tuo nome</label>
@@ -54,6 +62,26 @@
     </div>
     <p class="status" id="homeStatus" hidden></p>
     <p class="error" id="homeError" hidden></p>
+  </section>
+
+  <!-- --------------------------------------------------------- CAMPAGNA -->
+  <section id="screenCampaign" class="screen campaign" hidden>
+    <div class="camp-head">
+      <div>
+        <h2 data-i18n="camp.title">Campagna</h2>
+        <p class="hint" id="campSummary"></p>
+      </div>
+      <div class="camp-actions">
+        <button class="ghost" id="btnCampStyle" type="button" data-i18n="camp.style">Personalizza</button>
+        <button class="ghost" id="btnCampHome" type="button" data-i18n="camp.home">Home</button>
+      </div>
+    </div>
+    <div class="camp-bar" aria-hidden="true"><span id="campBar"></span></div>
+    <div class="camp-chapters" id="campChapters"></div>
+    <div class="camp-rewards">
+      <h3 data-i18n="camp.rewards">Premi</h3>
+      <ul id="campRewards"></ul>
+    </div>
   </section>
 
   <!-- ------------------------------------------------------------ LOBBY -->
@@ -161,6 +189,49 @@
       <button class="ghost danger" id="btnExclude" type="button" data-i18n="player.exclude" hidden>Escludi dal tavolo</button>
     </div>
     <button class="primary" id="btnClosePlayer" type="button" data-i18n="rules.close">Chiudi</button>
+  </div>
+</div>
+
+<!-- Campagna: prima della missione, alla fine, e la scelta dei premi da mostrare. -->
+<div class="overlay" id="missionOverlay" hidden>
+  <div class="dialog wide-dialog scrollable">
+    <h2 id="missionTitle"></h2>
+    <p class="dialog-sub" id="missionStory"></p>
+    <p class="mission-meta" id="missionMeta"></p>
+    <h3 data-i18n="camp.goal">Obiettivo</h3>
+    <ul class="mission-goals" id="missionGoal"></ul>
+    <h3 data-i18n="camp.bonus">Stelle bonus</h3>
+    <ul class="mission-goals" id="missionStars"></ul>
+    <div class="end-actions">
+      <button class="primary" id="btnMissionStart" type="button" data-i18n="camp.start">Inizia</button>
+      <button class="ghost" id="btnMissionCancel" type="button" data-i18n="camp.cancel">Annulla</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="campResultOverlay" hidden>
+  <div class="dialog wide-dialog scrollable">
+    <h2 id="campResultTitle"></h2>
+    <p class="camp-result-stars" id="campResultStars"></p>
+    <ul class="mission-goals" id="campResultGoals"></ul>
+    <p class="dialog-sub" id="campResultScore"></p>
+    <p class="winner" id="campResultUnlocked" hidden></p>
+    <div class="end-actions">
+      <button class="primary" id="btnCampRetry" type="button" data-i18n="camp.retry">Riprova</button>
+      <button class="primary" id="btnCampNext" type="button" data-i18n="camp.next">Prossima missione</button>
+      <button class="ghost" id="btnCampBack" type="button" data-i18n="camp.back">Campagna</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="styleOverlay" hidden>
+  <div class="dialog wide-dialog scrollable">
+    <h2 data-i18n="camp.style">Personalizza</h2>
+    <p class="dialog-sub" data-i18n="camp.style_hint">Il titolo e il tavolo li vedono tutti ai tavoli che crei; il dorso delle carte solo tu.</p>
+    <div class="style-group"><h3 data-i18n="camp.kind_title">Titolo</h3><div class="btn-row" id="styleTitle"></div></div>
+    <div class="style-group"><h3 data-i18n="camp.kind_felt">Tavolo</h3><div class="btn-row" id="styleFelt"></div></div>
+    <div class="style-group"><h3 data-i18n="camp.kind_back">Dorso delle carte</h3><div class="btn-row" id="styleBack"></div></div>
+    <button class="primary" id="btnCloseStyle" type="button" data-i18n="rules.close">Chiudi</button>
   </div>
 </div>
 

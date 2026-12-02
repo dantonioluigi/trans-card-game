@@ -567,6 +567,42 @@ function makeSession(table, name, playerId = null, secret = null) {
   check(host.errors().length === errorsBefore + 1 && table.seats.length === 2, "in partita l'host ha tolto un bot");
 }
 
+/* ------------------------------------- i premi della campagna, visibili a tutti */
+
+{
+  const table = new Table(newRoomCode());
+  const host = makeSession(table, "Luigi");
+  host.send({ type: "join", room: table.code, name: "Luigi", player_id: null, secret: null,
+              look: { title: "maestro", felt: "oro", back: "oro" } });
+  const anna = makeSession(table, "Anna");
+  anna.send({ type: "join", room: table.code, name: "Anna", player_id: null, secret: null,
+              look: { title: "<b>Re</b>", felt: "rosa", extra: 1 } });
+  const lobby = anna.last("state");
+  check(JSON.stringify(lobby.seats[0].look) === JSON.stringify({ title: "maestro", felt: "oro" }),
+        `il titolo dell'host non arriva agli altri: ${JSON.stringify(lobby.seats[0].look)}`);
+  check(JSON.stringify(lobby.seats[1].look) === "{}", "valori sconosciuti nel look sono arrivati al tavolo");
+  check(lobby.felt === "oro", "il tavolo non ha il colore scelto da chi l'ha creato");
+
+  host.send({ type: "add_bot", level: "facile" });
+  host.send({ type: "start" });
+  const game = anna.last("state").game;
+  check(game.players[0].look.title === "maestro" && JSON.stringify(game.players[2].look) === "{}",
+        "in partita i titoli non arrivano, o un bot ne ha uno");
+  check(anna.last("state").felt === "oro", "in partita il tavolo perde il colore dell'host");
+
+  // Rientrando col proprio id e segreto si puo' cambiare quello che si mostra.
+  const back = makeSession(table, "Anna", anna.id, anna.secret);
+  back.send({ type: "join", room: table.code, name: "Anna", player_id: anna.id, secret: anna.secret, look: { title: "circolo" } });
+  check(back.last("state").game.players[1].look.title === "circolo", "rientrando il titolo scelto non si aggiorna");
+
+  // Senza look (versioni vecchie) non cambia niente: nessun titolo, tavolo di sempre.
+  const plain = new Table(newRoomCode());
+  const old = makeSession(plain, "Vecchio");
+  old.join();
+  check(JSON.stringify(old.last("state").seats[0].look) === "{}" && old.last("state").felt === null,
+        "un giocatore senza premi ha un titolo o un tavolo colorato");
+}
+
 if (failures.length) {
   console.error(`\n✗ ${failures.length} problemi su ${checks} controlli:\n`);
   for (const f of failures) console.error("  - " + f);

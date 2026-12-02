@@ -190,7 +190,9 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     continue
                 try:
                     room = registry.get_or_create(msg.get("room"))
-                    seat = room.join(msg.get("player_id"), msg.get("name"), ws, msg.get("secret"))
+                    seat = room.join(
+                        msg.get("player_id"), msg.get("name"), ws, msg.get("secret"), msg.get("look")
+                    )
                 except RoomError as exc:
                     await _fail(ws, str(exc), exc.fatal)
                     room = None

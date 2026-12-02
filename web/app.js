@@ -62,6 +62,8 @@
     lastTrick: null,   // la presa mostrata nel riquadro "Ultima presa", se aperto
     handByKeyboard: false, // l'ultima carta e' stata giocata da tastiera
     player: null,      // il giocatore del riquadro "nascondi / segnala / escludi"
+    view: "home",      // senza tavolo: la home o la campagna
+    run: null,         // la missione in corso: { mission, result }
   };
 
   // Le segnalazioni arrivano a chi sviluppa il gioco: e' il contatto dell'informativa.
@@ -220,6 +222,7 @@
           name: app.name,
           player_id: app.playerId || null,
           secret: app.secret || null,
+          look: visibleLook(),
         });
       },
 
@@ -254,6 +257,12 @@
   }
 
   function handleMessage(msg) {
+    // Una missione non e' un tavolo a cui tornare: niente id, segreto o codice salvati.
+    if (msg.type === "welcome" && app.run) { clearBusy(); return; }
+    if (msg.type === "campaign_result") {
+      if (app.run && msg.mission === app.run.mission) missionResult(msg);
+      return;
+    }
     if (msg.type === "welcome") {
       app.playerId = msg.player_id;
       // Un host con codice vecchio non lo manda: allora non c'e' niente da presentare.
@@ -281,7 +290,11 @@
 
   function render() {
     const state = app.state;
-    if (!state) { showScreen("home"); return; }
+    if (!state) {
+      showScreen(app.view === "campaign" ? "campaign" : "home");
+      if (app.view === "campaign") renderCampaign();
+      return;
+    }
     showScreen(state.screen);
     $("btnLeave").hidden = false;
     if (state.screen === "lobby") renderLobby(state);
@@ -315,23 +328,25 @@
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") keepAwake($("screenHome").hidden);
+    if (document.visibilityState === "visible") keepAwake(!$("screenLobby").hidden || !$("screenGame").hidden);
   });
 
   function showScreen(which) {
-    keepAwake(which !== "home");
+    keepAwake(which === "lobby" || which === "game");
     $("screenHome").hidden = which !== "home";
+    $("screenCampaign").hidden = which !== "campaign";
     $("screenLobby").hidden = which !== "lobby";
     $("screenGame").hidden = which !== "game";
-    $("topbarInfo").hidden = which === "home";
+    $("topbarInfo").hidden = which === "home" || which === "campaign";
     if (which !== "game") {
+      setFelt(null);
       markTurn(false);
       // Fuori dal tavolo di gioco nessun pannello deve restare aperto: dopo
       // "Torna alla lobby" quello della fine partita copriva la lobby e non
       // lasciava toccare niente. In partita li decide renderGame.
       hideOverlays();
     }
-    if (which === "home") {
+    if (which === "home" || which === "campaign") {
       $("btnLeave").hidden = true;
       // Il riquadro del giocatore si apre anche dalla lobby: si chiude solo uscendo.
       closePlayer();
@@ -361,6 +376,9 @@
       who.textContent = seat.name;
       row.appendChild(who);
 
+      // Il titolo vinto nella campagna, se lo mostra: solo id noti, testo nostro.
+      const title = lookName("title", seat.look && seat.look.title);
+      if (title) row.appendChild(tag(title, "title-tag"));
       if (seat.is_bot) row.appendChild(tag(t("tag.bot", { level: levelLabel(seat.bot_level) })));
       if (seat.is_host) row.appendChild(tag("host", "host"));
       if (seat.id === state.you) row.appendChild(tag(t("tag.you")));
@@ -433,7 +451,11 @@
     const g = state.game;
     const me = g.you;
 
-    $("chipRoom").textContent = t("chip.table", { room: state.room });
+    // In missione al posto del codice del tavolo c'e' l'obiettivo, sempre davanti.
+    const mission = runMission();
+    $("chipRoom").textContent = mission ? "🎯 " + L(mission.goal.text) : t("chip.table", { room: state.room });
+    $("chipRoom").title = mission ? L(mission.title) : "";
+    setFelt(state.felt);
     $("chipRound").textContent = t("chip.round", {
       n: num(g.round.number), total: num(g.round.total), title: tr(g.round.title),
     });
@@ -482,8 +504,11 @@
           : th("seat.score", { score: num(p.score) });
 
       const bid = renderBidBadge(g, p);
+      const title = lookName("title", p.look && p.look.title);
+      if (title) el.classList.add("look-" + p.look.title);
       el.innerHTML =
         `<div class="nm">${escapeHtml(p.name)} ${marks.join("")}</div>` +
+        (title ? `<div class="seat-title">${escapeHtml(title)}</div>` : "") +
         `<div class="meta">${who}${p.cards_left ? th("seat.cards", { n: num(p.cards_left) }) : ""}</div>` +
         bid;
       // Toccando una persona si apre il suo riquadro (anche da tastiera). I bot no.
@@ -792,9 +817,10 @@
       $("resultHint").textContent = t("res.hint");
     }
 
-    // Fine partita
-    const over = g.phase === "game_over";
+    // Fine partita. In missione al suo posto c'e' l'esito della campagna.
+    const over = g.phase === "game_over" && !app.run;
     $("endOverlay").hidden = !over;
+    $("campResultOverlay").hidden = !(app.run && app.run.result);
 
     if (over) {
       $("endWinner").textContent = t("end.winner", { name: g.winner });
@@ -1043,6 +1069,299 @@
     }
   }
 
+  /* ----------------------------------------------------------- campagna -- */
+
+  // campaign.js e' un modulo: c'e' solo nel sito statico e nell'app (non col
+  // server Python) e arriva dopo questo script, quindi si chiede al momento.
+  const camp = () => window.TRANS_CAMPAIGN || null;
+  const campaignAvailable = () => !!(camp() && window.TRANS_TRANSPORT);
+
+  /** Il testo nella lingua scelta, da una coppia [italiano, inglese]. */
+  const L = (pair) => (Array.isArray(pair) ? pair[I18N.lang() === "en" ? 1 : 0] : "");
+
+  // I nomi dei premi stanno in i18n.js: servono anche a chi non ha la campagna,
+  // per leggere i titoli degli altri giocatori.
+  const LOOK_NAMES = {
+    title: { circolo: "title.circolo", campione: "title.campione", maestro: "title.maestro", leggenda: "title.leggenda" },
+    felt: { notte: "felt.notte", bordeaux: "felt.bordeaux", oro: "felt.oro" },
+    back: { rombi: "back.rombi", reale: "back.reale", oro: "back.oro" },
+  };
+
+  function lookName(kind, value) {
+    const names = LOOK_NAMES[kind];
+    return names && typeof value === "string" && Object.hasOwn(names, value) ? t(names[value]) : "";
+  }
+
+  function loadProgress() {
+    const C = camp();
+    return C ? C.parseProgress(store.get("campaign", "")) : null;
+  }
+
+  function saveProgress(progress) {
+    store.set("campaign", JSON.stringify(progress));
+  }
+
+  /** I premi che hai scelto di mostrare, ma solo se li hai davvero sbloccati. */
+  function loadLook() {
+    const C = camp();
+    return C ? C.cleanEquipped(store.get("look", ""), loadProgress()) : {};
+  }
+
+  function saveLook(look) {
+    store.set("look", JSON.stringify(look));
+    applyBack();
+  }
+
+  /** Quello che vedono gli altri al tavolo: titolo e tavolo. Il dorso resta tuo. */
+  function visibleLook() {
+    const look = loadLook();
+    const out = {};
+    if (look.title) out.title = look.title;
+    if (look.felt) out.felt = look.felt;
+    return out;
+  }
+
+  function applyBack() {
+    const back = loadLook().back;
+    const root = document.documentElement;
+    if (back) root.dataset.back = back;
+    else delete root.dataset.back;
+  }
+
+  /** Il tavolo e' di chi lo crea: il colore arriva con lo stato. Fuori dal gioco, quello di sempre. */
+  function setFelt(felt) {
+    const root = document.documentElement;
+    if (typeof felt === "string" && Object.hasOwn(LOOK_NAMES.felt, felt)) root.dataset.felt = felt;
+    else delete root.dataset.felt;
+  }
+
+  function runMission() {
+    const C = camp();
+    return app.run && C ? C.MISSIONS.find((m) => m.id === app.run.mission) || null : null;
+  }
+
+  function renderHomeCampaign() {
+    const C = camp();
+    $("campaignPanel").hidden = !campaignAvailable();
+    if (!campaignAvailable()) return;
+    const progress = loadProgress();
+    $("campaignMini").textContent = t("camp.progress", {
+      done: num(C.missionsDone(progress)), total: num(C.MISSIONS.length),
+      stars: num(C.totalStars(progress)), max: num(C.STAR_TOTAL),
+    });
+  }
+
+  function showCampaign() {
+    app.view = "campaign";
+    showScreen("campaign");
+    renderCampaign();
+  }
+
+  function showHomeView() {
+    app.view = "home";
+    showScreen("home");
+    renderHomeCampaign();
+  }
+
+  function renderCampaign() {
+    const C = camp();
+    if (!C) return;
+    const progress = loadProgress();
+    const stars = C.totalStars(progress);
+    $("campSummary").textContent = t("camp.progress", {
+      done: num(C.missionsDone(progress)), total: num(C.MISSIONS.length), stars: num(stars), max: num(C.STAR_TOTAL),
+    });
+    $("campBar").style.width = Math.round((100 * stars) / C.STAR_TOTAL) + "%";
+    const chapterTitle = (id) => L((C.CHAPTERS.find((c) => c.id === id) || {}).title);
+
+    const box = $("campChapters");
+    box.innerHTML = "";
+    C.CHAPTERS.forEach((chapter, ci) => {
+      const open = C.chapterOpen(progress, chapter.id);
+      const section = document.createElement("section");
+      section.className = "camp-chapter" + (open ? "" : " locked");
+      const head = document.createElement("h3");
+      head.textContent = t("camp.chapter", { n: ci + 1, title: L(chapter.title) });
+      section.appendChild(head);
+      const story = document.createElement("p");
+      story.className = "hint";
+      story.textContent = open ? L(chapter.story) : t("camp.locked", { title: L(C.CHAPTERS[ci - 1].title) });
+      section.appendChild(story);
+      // Il premio si vede da subito: e' quello che fa venire voglia di arrivarci.
+      const prize = document.createElement("p");
+      prize.className = "camp-prize" + (C.chapterDone(progress, chapter.id) ? " got" : "");
+      prize.textContent = t("camp.chapter_reward", {
+        items: C.REWARDS.filter((r) => r.unlock.chapter === chapter.id).map((r) => lookName(r.kind, r.value)).join(", "),
+      });
+      section.appendChild(prize);
+
+      const list = document.createElement("div");
+      list.className = "camp-missions";
+      C.MISSIONS.filter((m) => m.chapter === chapter.id).forEach((m) => {
+        const got = C.missionStars(progress, m.id);
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "camp-mission" + (open ? "" : " locked") + (got ? " started" : "");
+        card.disabled = !open;
+        card.innerHTML =
+          `<span class="m-title">${escapeHtml(L(m.title))}</span>` +
+          `<span class="m-goal">${escapeHtml(L(m.goal.text))}</span>` +
+          `<span class="m-stars" aria-label="${escapeHtml(t("camp.stars_label", { n: got }))}">` +
+          `${"★".repeat(got)}${"☆".repeat(3 - got)}</span>`;
+        card.onclick = () => openMission(m.id);
+        list.appendChild(card);
+      });
+      section.appendChild(list);
+      box.appendChild(section);
+    });
+
+    const rewards = $("campRewards");
+    rewards.innerHTML = "";
+    C.REWARDS.forEach((reward) => {
+      const got = C.rewardUnlocked(progress, reward);
+      const li = document.createElement("li");
+      li.className = got ? "got" : "";
+      const need = reward.unlock.chapter
+        ? t("camp.need_chapter", { title: chapterTitle(reward.unlock.chapter) })
+        : t("camp.need_stars", { n: reward.unlock.stars });
+      li.textContent = `${got ? "✓" : "🔒"} ${lookName(reward.kind, reward.value)} — ${need}`;
+      rewards.appendChild(li);
+    });
+  }
+
+  let pendingMission = null;
+
+  function fillGoals(list, items) {
+    list.innerHTML = "";
+    for (const [text, done] of items) {
+      const li = document.createElement("li");
+      li.className = done ? "done" : "";
+      li.textContent = (done ? "★ " : "☆ ") + L(text);
+      list.appendChild(li);
+    }
+  }
+
+  /** Prima di partire: la storia, chi c'e' al tavolo, l'obiettivo e le stelle bonus. */
+  function openMission(id) {
+    const C = camp();
+    const mission = C && C.MISSIONS.find((m) => m.id === id);
+    if (!mission) return;
+    const progress = loadProgress();
+    if (!C.missionOpen(progress, id)) return;
+    pendingMission = id;
+    const saved = progress.missions[id];
+    const rounds = mission.schedule ? mission.schedule.length : mission.mode === "long" ? 20 : 10;
+    $("missionTitle").textContent = L(mission.title);
+    $("missionStory").textContent = L(mission.story);
+    $("missionMeta").textContent =
+      t("camp.format", { rounds, players: mission.opponents.length + 1 }) + " · " +
+      t("camp.opponents", { names: mission.opponents.map(([name, level]) => `${name} (${levelLabel(level)})`).join(", ") });
+    fillGoals($("missionGoal"), [[mission.goal.text, !!(saved && saved.done)]]);
+    fillGoals($("missionStars"), mission.stars.map((star, i) => [star.text, !!(saved && saved.stars[i])]));
+    $("missionOverlay").hidden = false;
+  }
+
+  function closeMission() {
+    $("missionOverlay").hidden = true;
+    pendingMission = null;
+  }
+
+  /** La missione si gioca nella pagina, contro i bot: niente rete, niente codice da passare. */
+  function startMission(id) {
+    if (!campaignAvailable()) return;
+    $("missionOverlay").hidden = true;
+    $("campResultOverlay").hidden = true;
+    pendingMission = null;
+    if (app.link) app.link.close();
+    app.run = { mission: id, result: null };
+    app.state = null;
+    app.wantConnection = false;
+    const name = app.name || t("camp.you");
+    app.link = window.TRANS_TRANSPORT.create({
+      mission: id,
+      onOpen: () => send({ type: "join", room: null, name, player_id: null, secret: null, look: visibleLook() }),
+      onMessage: handleMessage,
+      onClose: (reason) => {
+        if (!reason || !reason.fatal) return;
+        toast(reason.message ? tr(reason.message) : t("conn.closed"));
+        leaveMission();
+      },
+    });
+  }
+
+  /** L'esito arriva dal tavolo della missione: si salva subito, poi si mostra. */
+  function missionResult(msg) {
+    const C = camp();
+    const evaluation = { goal: msg.goal === true, stars: Array.isArray(msg.stars) ? msg.stars.map((s) => s === true) : [] };
+    const { progress, unlocked } = C.recordResult(loadProgress(), msg.mission, evaluation, Number(msg.score));
+    saveProgress(progress);
+    app.run.result = { ...msg, ...evaluation, unlocked };
+    fillMissionResult();
+    if (app.state) render();
+  }
+
+  function fillMissionResult() {
+    const mission = runMission();
+    const result = app.run && app.run.result;
+    if (!mission || !result) return;
+    $("campResultTitle").textContent = t(result.goal ? "camp.won" : "camp.lost");
+    const got = [result.goal, ...result.stars].filter(Boolean).length;
+    $("campResultStars").textContent = "★".repeat(got) + "☆".repeat(3 - got);
+    fillGoals($("campResultGoals"), [
+      [mission.goal.text, result.goal],
+      ...mission.stars.map((star, i) => [star.text, !!result.stars[i]]),
+    ]);
+    $("campResultScore").textContent = t("camp.score", {
+      score: num(result.score), margin: (Number(result.margin) > 0 ? "+" : "") + num(result.margin),
+    });
+    const unlocked = (result.unlocked || []).map((r) => lookName(r.kind, r.value)).filter(Boolean);
+    $("campResultUnlocked").hidden = unlocked.length === 0;
+    $("campResultUnlocked").textContent = unlocked.length ? t("camp.unlocked", { items: unlocked.join(", ") }) : "";
+    $("btnCampNext").hidden = !camp().nextMission(loadProgress(), mission.id);
+  }
+
+  /** "Esci" o "Campagna" durante una missione: si torna alla campagna, non alla home. */
+  function leaveMission() {
+    if (app.link) app.link.close();
+    app.link = null;
+    app.run = null;
+    app.state = null;
+    $("campResultOverlay").hidden = true;
+    showCampaign();
+  }
+
+  function openStyle() {
+    fillStyle();
+    $("styleOverlay").hidden = false;
+  }
+
+  /** Per ogni tipo di premio: quello di sempre e quelli sbloccati, gia' scelti in evidenza. */
+  function fillStyle() {
+    const C = camp();
+    if (!C) return;
+    const can = C.equippable(loadProgress());
+    const look = loadLook();
+    const boxes = { title: "styleTitle", felt: "styleFelt", back: "styleBack" };
+    for (const kind of ["title", "felt", "back"]) {
+      const box = $(boxes[kind]);
+      box.innerHTML = "";
+      for (const value of [null, ...can[kind]]) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ghost" + ((look[kind] || null) === value ? " active" : "");
+        btn.textContent = value ? lookName(kind, value) : t(kind === "title" ? "camp.none" : "camp.classic");
+        btn.onclick = () => {
+          const next = { ...loadLook() };
+          if (value) next[kind] = value;
+          else delete next[kind];
+          saveLook(next);
+          fillStyle();
+        };
+        box.appendChild(btn);
+      }
+    }
+  }
+
   /* -------------------------------------------------------------- init -- */
 
   function wire() {
@@ -1072,6 +1391,7 @@
     $("nameNew").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnCreate").click(); });
 
     $("btnLeave").onclick = () => {
+      if (app.run) return leaveMission();
       app.wantConnection = false;
       if (app.link) app.link.close();
       app.link = null;
@@ -1079,8 +1399,28 @@
       app.state = null;
       app.room = "";
       history.replaceState(null, "", location.pathname);
-      showScreen("home");
+      showHomeView();
     };
+
+    // Campagna: il pannello in home c'e' solo dove esiste il tavolo nella pagina.
+    renderHomeCampaign();
+    applyBack();
+    $("btnCampaign").onclick = showCampaign;
+    $("btnCampHome").onclick = showHomeView;
+    $("btnCampStyle").onclick = openStyle;
+    $("btnCloseStyle").onclick = () => { $("styleOverlay").hidden = true; };
+    $("styleOverlay").onclick = (e) => { if (e.target === $("styleOverlay")) $("styleOverlay").hidden = true; };
+    $("btnMissionStart").onclick = () => { if (pendingMission) startMission(pendingMission); };
+    $("btnMissionCancel").onclick = closeMission;
+    $("missionOverlay").onclick = (e) => { if (e.target === $("missionOverlay")) closeMission(); };
+    $("btnCampRetry").onclick = () => { if (app.run) startMission(app.run.mission); };
+    $("btnCampNext").onclick = () => {
+      const C = camp();
+      const next = app.run && C ? C.nextMission(loadProgress(), app.run.mission) : null;
+      leaveMission();
+      if (next) openMission(next.id);
+    };
+    $("btnCampBack").onclick = leaveMission;
 
     $("btnCopyLink").onclick = async () => {
       // Nell'app l'indirizzo della pagina e' https://localhost: il link da
@@ -1117,6 +1457,11 @@
       if (app.state) render();
       fillLastTrick();
       fillPlayer();
+      renderHomeCampaign();
+      if (!$("screenCampaign").hidden) renderCampaign();
+      if (!$("missionOverlay").hidden && pendingMission) openMission(pendingMission);
+      if (!$("styleOverlay").hidden) fillStyle();
+      fillMissionResult();
     });
     $("btnBlock").onclick = toggleBlocked;
     $("btnReport").onclick = reportPlayer;
@@ -1146,6 +1491,8 @@
         $("rulesOverlay").hidden = true;
         closeLastTrick();
         closePlayer();
+        closeMission();
+        $("styleOverlay").hidden = true;
         cancelBid();
         return;
       }

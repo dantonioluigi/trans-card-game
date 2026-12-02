@@ -313,6 +313,40 @@ def test_excluded_during_a_game_the_seat_goes_to_a_bot_with_a_bot_name(client):
             assert seat["is_bot"] and seat["id"] != anna and seat["name"].startswith("Bot")
 
 
+
+# ------------------------------------------------- premi della campagna
+
+def test_titles_and_the_hosts_table_colour_reach_everyone(client):
+    with client.websocket_connect("/ws") as host:
+        host.send_json({"type": "join", "room": None, "name": "Luigi", "player_id": None, "secret": None,
+                        "look": {"title": "maestro", "felt": "oro", "back": "oro"}})
+        code = host.receive_json()["room"]
+        next_state(host)
+        with client.websocket_connect("/ws") as guest:
+            guest.send_json({"type": "join", "room": code, "name": "Anna", "player_id": None, "secret": None,
+                             "look": {"title": "<b>Re</b>", "felt": ["oro"]}})
+            assert guest.receive_json()["type"] == "welcome"
+            state = next_state(guest)
+            assert state["seats"][0]["look"] == {"title": "maestro", "felt": "oro"}
+            assert state["seats"][1]["look"] == {}  # niente testo libero, niente valori strani
+            assert state["felt"] == "oro"
+
+
+def test_the_look_ids_are_the_same_as_in_the_javascript_table():
+    import pathlib
+    import re as regex
+
+    from server.room import FELTS, TITLES
+
+    source = (pathlib.Path(__file__).resolve().parents[1] / "site" / "js" / "looks.js").read_text(encoding="utf-8")
+
+    def listed(name):
+        return tuple(regex.findall(r'"([a-z]+)"', regex.search(rf"{name} = \[([^\]]*)\]", source).group(1)))
+
+    assert listed("TITLES") == TITLES
+    assert listed("FELTS") == FELTS
+
+
 def play_full_game(ws, host_ws=None):
     """Gioca una partita intera rispondendo sempre con la prima mossa legale."""
     control = host_ws or ws

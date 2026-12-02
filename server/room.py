@@ -75,6 +75,24 @@ def clean_chat(raw: object) -> str:
     return _visible(raw if isinstance(raw, str) else "").strip()[:200]
 
 
+#: I premi della campagna che si vedono al tavolo: titolo sotto il nome e colore
+#: del tavolo. Viaggiano solo questi id, mai testo: un id sconosciuto si scarta.
+#: Stessa lista di site/js/looks.js (tests/test_server.py controlla).
+TITLES = ("circolo", "campione", "maestro", "leggenda")
+FELTS = ("notte", "bordeaux", "oro")
+
+
+def clean_look(raw: object) -> dict:
+    """Tiene solo i campi noti con valori noti; tutto il resto sparisce."""
+    look: dict = {}
+    if isinstance(raw, dict):
+        if raw.get("title") in TITLES:
+            look["title"] = raw["title"]
+        if raw.get("felt") in FELTS:
+            look["felt"] = raw["felt"]
+    return look
+
+
 @dataclass
 class Seat:
     id: str
@@ -84,6 +102,7 @@ class Seat:
     connected: bool = False
     socket: object | None = field(default=None, repr=False)
     secret: str | None = field(default=None, repr=False)
+    look: dict = field(default_factory=dict)
 
     @property
     def plays_itself(self) -> bool:
@@ -156,7 +175,12 @@ class Room:
     # ----------------------------------------------------------------- lobby
 
     def join(
-        self, player_id: str | None, name: str, socket: object, secret: str | None = None
+        self,
+        player_id: str | None,
+        name: str,
+        socket: object,
+        secret: str | None = None,
+        look: object = None,
     ) -> Seat:
         if isinstance(player_id, str) and player_id in self.banned:
             raise kicked()
@@ -191,6 +215,8 @@ class Room:
                 socket=socket,
             )
             self.seats.append(seat)
+        # I premi della campagna che ha scelto di mostrare: solo id noti.
+        seat.look = clean_look(look)
         self._promote_host()
         return seat
 
@@ -289,6 +315,7 @@ class Room:
             seat.bot_level = "normale"
             seat.connected = False
             seat.socket = None
+            seat.look = {}
             seat.name = self._unique_name(f"Bot {n}", exclude_id=seat.id)
             player.id = seat.id
             player.is_bot = True
@@ -389,6 +416,8 @@ class Room:
             "min_players": MIN_PLAYERS,
             "max_players": MAX_PLAYERS,
             "bot_levels": list(bots.LEVELS),
+            # Il tavolo e' di chi lo crea: si vede col colore che ha scelto lui.
+            "felt": (host.look.get("felt") if (host := self.seat_by_id(self.host_id)) else None),
         }
         if self.game is None:
             base["screen"] = "lobby"
@@ -400,6 +429,7 @@ class Room:
                     "bot_level": s.bot_level if s.is_bot else None,
                     "connected": s.connected,
                     "is_host": s.id == self.host_id,
+                    "look": s.look,
                 }
                 for s in self.seats
             ]
@@ -410,6 +440,7 @@ class Room:
         for i, seat in enumerate(self.seats):
             base["game"]["players"][i]["connected"] = seat.connected
             base["game"]["players"][i]["auto"] = seat.plays_itself
+            base["game"]["players"][i]["look"] = seat.look
         return base
 
     async def broadcast(self) -> None:

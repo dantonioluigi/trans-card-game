@@ -153,6 +153,25 @@ export function buildSchedule(mode) {
   return plan.map(([cards, kind], i) => roundSpec(i + 1, cards, kind));
 }
 
+/**
+ * Una sequenza di round scelta a mano, per le missioni della campagna: per
+ * esempio tre round BUIO di fila. Solo il motore JS la conosce: le partite
+ * normali usano buildSchedule, identica a quella di trans/engine.py.
+ *
+ * @param {Array} plan  coppie [carte, tipo], con tipo fra i valori di RoundKind
+ */
+export function customSchedule(plan) {
+  if (!Array.isArray(plan) || plan.length === 0) throw new Error("schedule vuoto");
+  const kinds = new Set(Object.values(RoundKind));
+  return plan.map((entry, i) => {
+    const [cards, kind] = Array.isArray(entry) ? entry : [];
+    if (!Number.isInteger(cards) || cards < 1 || cards > MAX_NORMAL_CARDS || !kinds.has(kind)) {
+      throw new Error(`round non valido nello schedule: ${JSON.stringify(entry)}`);
+    }
+    return roundSpec(i + 1, cards, kind);
+  });
+}
+
 export const MODE_LABELS = {
   fast: "Partita veloce (10 round)",
   long: "Partita lunga (20 round)",
@@ -189,7 +208,7 @@ export class IllegalMove extends Error {}
 export class Game {
   /**
    * @param {Array} players  {id, name, isBot, botLevel}
-   * @param {Object} options  mode, dealer, forbidExactTotal, random, dealFn
+   * @param {Object} options  mode, schedule, dealer, forbidExactTotal, random, dealFn
    */
   constructor(players, options = {}) {
     if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
@@ -210,7 +229,8 @@ export class Game {
       tricks: 0,
     }));
     this.mode = options.mode || "fast";
-    this.schedule = buildSchedule(this.mode);
+    // La campagna sceglie i suoi round; le partite normali sono le due di sempre.
+    this.schedule = options.schedule ? customSchedule(options.schedule) : buildSchedule(this.mode);
     this.random = options.random || Math.random;
     // dealFn esiste per i test: permette di rigiocare mani gia' distribuite.
     this.dealFn = options.dealFn || ((n, cards) => deal(n, cards, this.random));

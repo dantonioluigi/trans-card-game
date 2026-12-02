@@ -51,6 +51,20 @@ a un bot con un nome da bot, e i suoi messaggi spariscono. Le regole stanno nei
 Servono perché Google Play li chiede a ogni app con una chat; sui tablet l'app la
 mostra, sui telefoni no.
 
+**Campagna.** Dalla home si gioca anche da soli: tre capitoli da quattro missioni
+contro bot con un nome (il circolo, il torneo, i maestri), tutte sul dispositivo e senza
+rete. Alcune sono partite intere, altre sfide di pochi round scelti, come tre round BUIO
+di fila. Ogni missione ha un obiettivo, che vale una stella, e due obiettivi bonus, per
+altre due stelle (36 in tutto). Un capitolo si apre finendo quello prima. Capitoli e
+stelle sbloccano i premi: **titoli** sotto il nome e **tavoli colorati**, che vedono anche
+gli altri giocatori (il tavolo è quello di chi lo crea), e **dorsi delle carte**, solo per
+te. Missioni, obiettivi e premi stanno in `site/js/campaign.js`. La difficoltà è tarata
+facendo giocare le missioni a un bot esperto al posto tuo, che però non mira all'obiettivo:
+gli riesce in media una volta su due nel primo capitolo e circa una su quattro negli altri
+due (la partita lunga finale una su dieci); le stelle bonus molto più di rado. I premi viaggiano come
+campi in più (`look`, solo id da `site/js/looks.js`): le versioni vecchie li ignorano e
+giocano lo stesso, quindi `PROTOCOL` non cambia.
+
 **Chi arriva tardi.** Per iniziare servono almeno due giocatori, quindi spesso si
 parte con dei bot. Chi entra col codice a partita già cominciata **prende il posto
 di un bot**, con le sue carte e il suo punteggio: nessuno resta fuori per aver
@@ -588,7 +602,8 @@ node site/tests/limits.mjs           # limiti dell'host, tetto alla decompressio
 node site/tests/params.mjs           # parametri di prova solo in locale
 node site/tests/host.mjs             # l'host con un finto PeerJS: flood, furto del posto, versione
 node site/tests/i18n.mjs             # lingue: dizionario completo, ogni frase tradotta
-node site/tests/app.mjs              # web/app.js contro il tavolo vero: pannelli, ultima presa, tastiera e avviso di aggiornamento
+node site/tests/app.mjs              # web/app.js contro il tavolo vero: pannelli, ultima presa, tastiera, campagna, aggiornamenti
+node site/tests/campaign.mjs         # campagna: dati, obiettivi, premi, ogni missione giocata fino in fondo
 python site/tests/make_messages.py   # se cambi una frase nel codice: rigenera messages.json
 ```
 

@@ -12,6 +12,7 @@
 
 import { Game, MAX_PLAYERS, MIN_PLAYERS, MODE_LABELS, Phase } from "./engine.js";
 import * as bots from "./bots.js";
+import { cleanLook } from "./looks.js";
 
 export const BOT_BID_DELAY = 550;
 export const BOT_PLAY_DELAY = 750;
@@ -95,6 +96,8 @@ export class Table {
     this.seats = [];
     this.game = null;
     this.mode = "fast";
+    // Solo la campagna le usa (es. uno schedule fatto a mano): vanno a new Game.
+    this.gameOptions = {};
     this.hostId = null;
     this.chat = [];
     this.banned = new Set(); // id di chi l'host ha escluso: non rientra
@@ -149,7 +152,7 @@ export class Table {
 
   /* ----------------------------------------------------------------- lobby */
 
-  join(playerId, name, sink, secret = null) {
+  join(playerId, name, sink, secret = null, look = null) {
     if (playerId && this.banned.has(playerId)) throw kickedError();
     let seat = playerId ? this.seatById(playerId) : null;
     // L'id e' pubblico: per riprendere un posto serve anche il segreto. Chi non
@@ -180,6 +183,8 @@ export class Table {
       };
       this.seats.push(seat);
     }
+    // I premi della campagna che ha scelto di mostrare: solo id noti (looks.js).
+    seat.look = cleanLook(look);
     this._promoteHost();
     return seat;
   }
@@ -283,6 +288,7 @@ export class Table {
       seat.botLevel = "normale";
       seat.connected = false;
       seat.sink = null;
+      seat.look = {};
       seat.name = this._uniqueName(`Bot ${n}`, seat.id);
       player.id = seat.id;
       player.isBot = true;
@@ -312,7 +318,7 @@ export class Table {
     }
     this.game = new Game(
       this.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, botLevel: s.botLevel })),
-      { mode: this.mode }
+      { mode: this.mode, ...this.gameOptions }
     );
   }
 
@@ -378,6 +384,8 @@ export class Table {
       min_players: MIN_PLAYERS,
       max_players: MAX_PLAYERS,
       bot_levels: [...bots.LEVELS],
+      // Il tavolo e' di chi lo crea: si vede col colore che ha scelto lui.
+      felt: (this.seatById(this.hostId)?.look || {}).felt || null,
     };
 
     if (!this.game) {
@@ -389,6 +397,7 @@ export class Table {
         bot_level: s.isBot ? s.botLevel : null,
         connected: s.connected,
         is_host: s.id === this.hostId,
+        look: s.look || {},
       }));
       return base;
     }
@@ -398,6 +407,7 @@ export class Table {
     this.seats.forEach((seat, i) => {
       base.game.players[i].connected = seat.connected;
       base.game.players[i].auto = this.playsItself(seat);
+      base.game.players[i].look = seat.look || {};
     });
     return base;
   }
@@ -547,7 +557,8 @@ export function handleClientMessage(table, session, msg, deliver) {
         asText(msg.player_id, 64),
         asText(msg.name, 64) ?? "",
         session.sink,
-        asText(msg.secret, 64)
+        asText(msg.secret, 64),
+        msg.look
       );
     } catch (err) {
       deliver({ type: "error", message: err.message, ...(err.fatal ? { fatal: true } : {}) });

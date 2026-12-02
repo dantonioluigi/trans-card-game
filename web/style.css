@@ -192,6 +192,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 }
 .seat-row .tag.host { color: var(--gold); border-color: var(--gold-dim); }
 .seat-row .tag.off { color: var(--bad); border-color: var(--bad); }
+.seat-row .tag.title-tag { color: var(--gold); border-color: var(--gold-dim); }
 .seat-row .kick { margin-left: auto; background: none; border: none; color: var(--ink-dim); font-size: 1.1rem; }
 .seat-row .kick:hover { color: var(--bad); }
 .seat-row .kick.more:hover { color: var(--gold); }
@@ -654,10 +655,92 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
   .panel input { padding: .4rem .6rem; }
   .panel .hint { display: none; }
   .lobby { padding: .5rem; }
+  .campaign { padding-top: .5rem; padding-bottom: 1rem; }
+  .camp-actions .ghost { padding: .3rem .55rem; font-size: .72rem; }
+  .camp-head h2 { font-size: 1rem; }
+  .camp-bar { margin: .3rem auto .6rem; }
+  .camp-chapter { margin-bottom: .8rem; }
+  .camp-missions { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .4rem; }
+  .camp-mission { padding: .45rem .6rem; }
+  .camp-mission .m-goal { font-size: .72rem; }
+  .campaign-panel .camp-mini { margin: .2rem 0 0; font-size: .8rem; }
+  .camp-result-stars { font-size: 1.3rem; margin: 0 0 .2rem; }
+  .player-seat .seat-title { font-size: .52rem; }
   .seats { margin: .4rem 0; gap: .3rem; }
   .seat-row { padding: .25rem .6rem; }
   .lobby-controls { margin-top: .5rem; gap: .8rem; }
   .btn-row .ghost { padding: .35rem .5rem; }
+}
+
+/* ============================================================ campagna --
+   Capitoli, missioni e premi. I tavoli e i dorsi sbloccati cambiano solo le
+   variabili del feltro e lo sfondo del dorso: la modalita' ufficio, piu' sotto,
+   li copre sempre. */
+
+.campaign-panel { border-color: var(--gold-dim); }
+.camp-mini { color: var(--gold); font-weight: 650; margin: .4rem 0 0; }
+
+.campaign {
+  overflow-y: auto; padding: 1.2rem 1rem 2rem;
+  padding-left: calc(1rem + var(--safe-left)); padding-right: calc(1rem + var(--safe-right));
+}
+.campaign > * { max-width: 920px; margin-left: auto; margin-right: auto; }
+.camp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.camp-head h2 { color: var(--gold); letter-spacing: .12em; text-transform: uppercase; margin: 0; }
+.camp-actions { display: flex; gap: .4rem; }
+.camp-bar { height: 6px; border-radius: 999px; background: var(--panel-line); margin: .6rem auto 1rem; overflow: hidden; }
+.camp-bar span { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s ease; }
+
+.camp-chapter { margin-bottom: 1.4rem; }
+.camp-chapter h3 { color: var(--gold); font-size: .9rem; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 .2rem; }
+.camp-chapter.locked h3, .camp-chapter.locked .hint { opacity: .6; }
+.camp-prize { font-size: .82rem; color: var(--ink-dim); margin: .1rem 0 .6rem; }
+.camp-prize.got { color: var(--gold); }
+.camp-missions { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .6rem; }
+.camp-mission {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left;
+  padding: .7rem .8rem; border-radius: 12px; border: 1px solid var(--panel-line);
+  background: var(--panel); color: var(--ink); font: inherit; cursor: pointer;
+}
+.camp-mission:hover:not(:disabled), .camp-mission:focus-visible { border-color: var(--gold-dim); }
+.camp-mission:disabled { opacity: .45; cursor: not-allowed; }
+.camp-mission .m-title { font-weight: 700; }
+.camp-mission .m-goal { font-size: .8rem; color: var(--ink-dim); }
+.camp-mission .m-stars { color: var(--gold); letter-spacing: .15em; margin-top: auto; }
+.camp-rewards h3 { color: var(--gold); font-size: .9rem; text-transform: uppercase; letter-spacing: .12em; }
+.camp-rewards ul { list-style: none; padding: 0; margin: .4rem 0 0; display: grid; gap: .3rem; font-size: .85rem; color: var(--ink-dim); }
+.camp-rewards li.got { color: var(--ink); }
+
+.mission-meta { font-size: .82rem; color: var(--ink-dim); margin: 0 0 .6rem; }
+#missionOverlay h3, #styleOverlay h3 { color: var(--gold); font-size: .78rem; text-transform: uppercase; letter-spacing: .12em; margin: .6rem 0 .2rem; text-align: left; }
+.mission-goals { list-style: none; padding: 0; margin: 0 0 .4rem; text-align: left; font-size: .9rem; color: var(--ink-dim); }
+.mission-goals li { padding: .15rem 0; }
+.mission-goals li.done { color: var(--gold); }
+.camp-result-stars { font-size: 1.8rem; letter-spacing: .25em; color: var(--gold); margin: .2rem 0 .4rem; }
+.style-group { text-align: left; }
+.style-group .btn-row { flex-wrap: wrap; }
+
+/* Il titolo sotto il nome sul tavolo; maestri e leggende col nome dorato. */
+.player-seat .seat-title { font-size: .62rem; color: var(--gold); letter-spacing: .03em; margin-top: .05rem; }
+.player-seat.look-maestro .nm, .player-seat.look-leggenda .nm { color: var(--gold); font-weight: 700; }
+
+/* I tavoli sbloccati: e' quello di chi crea il tavolo (state.felt). */
+:root[data-felt="notte"] { --felt-a: #24497e; --felt-b: #0c1a33; }
+:root[data-felt="bordeaux"] { --felt-a: #7a2434; --felt-b: #2e0a13; }
+:root[data-felt="oro"] { --felt-a: #3a3326; --felt-b: #0d0b07; }
+:root[data-felt="oro"]:not([data-mode="office"]) .felt { border-color: var(--gold-dim); box-shadow: inset 0 0 0 2px rgba(227, 195, 119, .35), var(--shadow); }
+
+/* I dorsi sbloccati: si vedono solo sul proprio schermo (nel round BUIO). */
+[data-back="rombi"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .12) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .12) 0 2px, transparent 2px 9px),
+    #8b1e24;
+}
+[data-back="reale"] .card.back { background: repeating-linear-gradient(135deg, #1e3f8a 0 6px, #142c63 6px 12px); }
+[data-back="oro"] .card.back {
+  background: repeating-linear-gradient(45deg, #d9b25a 0 5px, #a8822f 5px 10px);
+  border-color: rgba(90, 60, 10, .6);
 }
 
 /* ======================================================= modalita' ufficio --

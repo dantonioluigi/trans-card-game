@@ -89,8 +89,11 @@ jobs:
       - name: le due lingue (dizionario, chiavi usate, ogni frase tradotta)
         run: node site/tests/i18n.mjs
 
-      - name: l'interfaccia mostra i pannelli giusti, l'ultima presa, si gioca da tastiera e avvisa degli aggiornamenti solo dove serve
+      - name: l'interfaccia mostra i pannelli giusti, l'ultima presa, si gioca da tastiera, la campagna e gli aggiornamenti solo dove serve
         run: node site/tests/app.mjs
+
+      - name: la campagna ha missioni coerenti, giudica bene gli obiettivi e ogni missione arriva in fondo
+        run: node site/tests/campaign.mjs
 
       - name: il sito statico si assembla
         run: python site/build.py

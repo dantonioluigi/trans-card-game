@@ -64,3 +64,13 @@ def test_le_segnalazioni_vanno_al_contatto_dell_informativa():
     email = re.search(r'REPORT_EMAIL = "([^"]+)"', app).group(1)
     assert f"mailto:{email}" in PAGE
     assert "Segnalazioni." in PAGE and "Reports." in PAGE
+
+
+def test_la_campagna_si_gioca_senza_rete():
+    # L'informativa dice che le missioni non usano la rete: il modulo della campagna
+    # parla solo col tavolo nella pagina (room.js), mai col broker o con PeerJS.
+    source = (ROOT / "site" / "js" / "campaign.js").read_text(encoding="utf-8")
+    imports = set(re.findall(r'from "\./([a-z0-9-]+)\.js"', source))
+    assert imports <= {"engine", "looks", "room"}, imports
+    assert "Peer" not in source and "fetch(" not in source and "WebSocket" not in source
+    assert "La campagna no" in PAGE and "The campaign does not" in PAGE

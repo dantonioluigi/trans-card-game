@@ -19,6 +19,7 @@
  */
 
 import { Table, handleClientMessage, localTable, newRoomCode, silentSessions } from "./room.js";
+import { campaignTable } from "./campaign.js";
 import { trustedQuery } from "./params.js";
 import {
   CAN_COMPRESS, MAX_GUESTS, MAX_PENDING, RATE_BURST, RATE_PER_SECOND, TokenBucket, pack, smallEnough, unpack,
@@ -516,6 +517,8 @@ function joinAsGuest(handlers) {
 
 window.TRANS_TRANSPORT = {
   create(handlers) {
+    // La campagna e il tavolo locale vivono nella pagina: niente broker, anche offline.
+    if (handlers.mission) return campaignTable(handlers, handlers.mission);
     if (handlers.local) return localTable(handlers);
     if (typeof Peer === "undefined") {
       setTimeout(() => handlers.onClose({ fatal: true, message: "libreria di connessione non caricata" }), 0);

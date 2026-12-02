@@ -50,6 +50,7 @@ const prop = (id, name) => (stores.get(id) || { store: {} }).store[name];
 
 const created = []; // gli elementi che l'app crea (carte, didascalie...) con quello che gli assegna
 const listeners = {};
+const rootStore = { dataset: {} }; // <html>: modalita' ufficio, tavolo e dorso
 const localStore = new Map([["trans.pid", "p-test"], ["trans.name", "Luigi"]]);
 
 // Node ha gia' alcuni di questi nomi (navigator...) come proprieta' di sola lettura.
@@ -67,7 +68,7 @@ define("document", {
   querySelector: () => ghost({ href: "" }),
   querySelectorAll: () => [],
   addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
-  documentElement: ghost(),
+  documentElement: ghost(rootStore),
   visibilityState: "visible",
   title: "",
 });
@@ -79,7 +80,8 @@ define("localStorage", {
 });
 const loc = { hash: "#ABCD", pathname: "/", origin: "https://gioco.example", search: "", hostname: "gioco.example", port: "" };
 define("location", loc);
-define("history", { replaceState() {} });
+const historyCalls = [];
+define("history", { replaceState: (...args) => historyCalls.push(args) });
 define("Peer", class {});
 define("requestAnimationFrame", (fn) => setTimeout(fn, 0));
 
@@ -95,8 +97,16 @@ let appHandlers = null;
 const session = { playerId: null, sink: (msg) => appHandlers && appHandlers.onMessage(msg) };
 const deliver = (msg) => session.sink(msg);
 
+// La campagna, quando il test la carica: le missioni usano il loro tavolo vero.
+let campaignModule = null;
+let campaignLink = null;
+
 window.TRANS_TRANSPORT = {
   create(handlers) {
+    if (handlers.mission && campaignModule) {
+      campaignLink = campaignModule.campaignTable(handlers, handlers.mission);
+      return campaignLink;
+    }
     appHandlers = handlers;
     setTimeout(() => handlers.onOpen(), 0);
     return {
@@ -409,6 +419,105 @@ check(prop("bidPanel", "hidden") === true, "il pannello delle dichiarazioni copr
 click("btnStart");
 check(await until(() => prop("screenGame", "hidden") === false), "dopo la lobby la nuova partita non e' partita");
 check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' rimasto aperto nella nuova partita");
+
+/* ---------------------------------------------------------------- campagna */
+
+{
+  campaignModule = await import("../js/campaign.js"); // mette window.TRANS_CAMPAIGN
+  const { MISSIONS } = campaignModule;
+  // Primo capitolo gia' finito con tutte le stelle: 12 stelle, premi da indossare.
+  localStore.set("trans.campaign", JSON.stringify({
+    v: 1,
+    missions: Object.fromEntries(MISSIONS.filter((m) => m.chapter === "circolo")
+      .map((m) => [m.id, { done: true, stars: [true, true], best: 50, tries: 1 }])),
+  }));
+  localStore.delete("trans.look");
+  loc.hash = "";
+  loadApp();
+  await sleep(10);
+  check(prop("campaignPanel", "hidden") === false, "in home manca il pannello della campagna");
+  check(String(prop("campaignMini", "textContent")).startsWith("4/12"), `avanzamento in home: ${prop("campaignMini", "textContent")}`);
+
+  created.length = 0;
+  click("btnCampaign");
+  check(prop("screenCampaign", "hidden") === false && prop("screenHome", "hidden") === true, "«Apri la campagna» non apre la campagna");
+  const isCard = (s) => typeof s.className === "string" && s.className.split(" ")[0] === "camp-mission";
+  const cards = created.filter(isCard);
+  check(cards.length === 12, `missioni nella schermata: ${cards.length}`);
+  check(cards.filter((c) => c.disabled === true).length === 4, "con il primo capitolo finito dovrebbe restare chiuso solo il terzo");
+
+  // Personalizza: solo i premi sbloccati, e quello scelto si applica subito.
+  const pick = (text) => {
+    const button = created.filter((s) => s.textContent === text).pop();
+    if (button) { created.length = 0; button.onclick(); }
+    return !!button;
+  };
+  created.length = 0;
+  click("btnCampStyle");
+  check(prop("styleOverlay", "hidden") === false, "«Personalizza» non si apre");
+  check(!created.some((s) => s.textContent === "Tavolo bordeaux"), "in Personalizza c'e' un premio non ancora sbloccato");
+  check(pick("Tavolo blu notte") && pick("Dorso a rombi rossi") && pick("Giocatore di circolo"), "in Personalizza mancano i premi sbloccati");
+  const look = JSON.parse(localStore.get("trans.look") || "{}");
+  check(look.felt === "notte" && look.back === "rombi" && look.title === "circolo", `premi scelti non salvati: ${JSON.stringify(look)}`);
+  check(rootStore.dataset.back === "rombi", "il dorso scelto non si applica");
+  click("btnCloseStyle");
+
+  // Una missione del secondo capitolo: riquadro, partita offline, esito salvato.
+  const card = cards.find((c) => String(c.innerHTML).includes("Mani pulite"));
+  card.onclick();
+  check(prop("missionOverlay", "hidden") === false && prop("missionTitle", "textContent") === "Mani pulite",
+        "la missione non apre il suo riquadro");
+  click("btnMissionStart");
+  check(await until(() => prop("screenGame", "hidden") === false), "la missione non parte");
+  check(String(prop("chipRoom", "textContent")).startsWith("🎯 Prendi al massimo 3 prese"), `obiettivo in alto: ${prop("chipRoom", "textContent")}`);
+  check(rootStore.dataset.felt === "notte", "nella missione il tavolo non ha il colore scelto");
+  const table = campaignLink.table;
+  check(JSON.stringify(table.seats[0].look) === JSON.stringify({ title: "circolo", felt: "notte" }),
+        `il tavolo non ha ricevuto i premi da mostrare: ${JSON.stringify(table.seats[0].look)}`);
+  check(table.seats.slice(1).map((s) => s.name).join() === "Il Ragioniere,La Professoressa,Il Conte", "avversari della missione sbagliati");
+
+  let guard = 0;
+  while (!table.game.isOver) {
+    if (++guard > 5000) throw new Error("la missione non finisce");
+    const game = table.game;
+    if (game.phase === "round_over") { campaignLink.send({ type: "next_round" }); continue; }
+    bots.act(game, game.currentActor()); // anche al posto di chi gioca
+    table.broadcast();
+  }
+  check(await until(() => prop("campResultOverlay", "hidden") === false), "a fine missione non compare l'esito");
+  check(prop("endOverlay", "hidden") === true, "in missione compare anche il pannello normale di fine partita");
+  const saved = JSON.parse(localStore.get("trans.campaign")).missions["mani-pulite"];
+  check(saved && saved.tries === 1, "l'esito della missione non e' stato salvato");
+  check(prop("campResultTitle", "textContent") === (saved.done ? "Missione compiuta!" : "Missione non riuscita"),
+        "il titolo dell'esito non corrisponde a quello salvato");
+  check(prop("btnCampNext", "hidden") === false, "dopo una missione aperta manca «Prossima missione»");
+
+  click("btnCampBack");
+  check(prop("screenCampaign", "hidden") === false && prop("campResultOverlay", "hidden") === true,
+        "«Campagna» non riporta alla campagna");
+  check(!("felt" in rootStore.dataset), "fuori dal tavolo resta il colore del tavolo");
+
+  // "Esci" durante una missione: si torna alla campagna, non alla home.
+  created.length = 0;
+  renderCampaignAgain();
+  const again = created.filter(isCard).find((c) => String(c.innerHTML).includes("Prima mano"));
+  again.onclick();
+  const pidBefore = localStore.get("trans.pid");
+  historyCalls.length = 0;
+  click("btnMissionStart");
+  check(await until(() => prop("screenGame", "hidden") === false), "la seconda missione non parte");
+  click("btnLeave");
+  check(prop("screenCampaign", "hidden") === false && prop("screenHome", "hidden") === true,
+        "«Esci» in missione non torna alla campagna");
+  // Una missione non e' un tavolo a cui tornare: ne' id salvato, ne' codice nell'indirizzo.
+  check(localStore.get("trans.pid") === pidBefore && historyCalls.length === 0,
+        "la missione ha salvato un id o scritto un codice di tavolo nell'indirizzo");
+}
+
+function renderCampaignAgain() {
+  click("btnCampHome");
+  click("btnCampaign");
+}
 
 if (failures.length) {
   console.error(`${failures.length} controlli falliti su ${checks}:`);

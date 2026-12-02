@@ -152,3 +152,16 @@ def test_i_termini_si_accettano_prima_di_entrare_in_un_tavolo():
         assert (dist / "termini.html").read_text(encoding="utf-8") == page
         index = (dist / "index.html").read_text(encoding="utf-8")
         assert 'data-i18n-html="home.accept"' in index and '<a href="termini.html">Termini</a>' in index
+
+
+def test_la_campagna_viaggia_con_sito_e_app():
+    # La campagna e' un modulo caricato da net-p2p.js: senza, l'app non ha il
+    # pannello in home. Gli import fra moduli vanno versionati come gli altri.
+    for args in ((), ("--app",)):
+        dist = build(*args)
+        for module in ("campaign.js", "looks.js"):
+            assert (dist / "js" / module).exists(), module
+        net = (dist / "js" / "net-p2p.js").read_text(encoding="utf-8")
+        assert re.search(r'from "\./campaign\.js\?v=[0-9a-f]+"', net)
+        index = (dist / "index.html").read_text(encoding="utf-8")
+        assert 'id="campaignPanel"' in index and 'id="screenCampaign"' in index
