@@ -338,6 +338,8 @@
     $("screenLobby").hidden = which !== "lobby";
     $("screenGame").hidden = which !== "game";
     $("topbarInfo").hidden = which === "home" || which === "campaign";
+    // A un tavolo la barra serve al gioco: Personalizza c'e' in home e nella campagna.
+    $("btnStyle").hidden = !campaignAvailable() || !(which === "home" || which === "campaign");
     if (which !== "game") {
       setFelt(null);
       markTurn(false);
@@ -1407,7 +1409,8 @@
     applyBack();
     $("btnCampaign").onclick = showCampaign;
     $("btnCampHome").onclick = showHomeView;
-    $("btnCampStyle").onclick = openStyle;
+    $("btnStyle").onclick = openStyle;
+    $("btnStyle").hidden = !campaignAvailable() || $("screenHome").hidden; // si parte dalla home
     $("btnCloseStyle").onclick = () => { $("styleOverlay").hidden = true; };
     $("styleOverlay").onclick = (e) => { if (e.target === $("styleOverlay")) $("styleOverlay").hidden = true; };
     $("btnMissionStart").onclick = () => { if (pendingMission) startMission(pendingMission); };

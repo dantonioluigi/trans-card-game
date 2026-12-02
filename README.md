@@ -58,7 +58,8 @@ di fila. Ogni missione ha un obiettivo, che vale una stella, e due obiettivi bon
 altre due stelle (36 in tutto). Un capitolo si apre finendo quello prima. Capitoli e
 stelle sbloccano i premi: **titoli** sotto il nome e **tavoli colorati**, che vedono anche
 gli altri giocatori (il tavolo è quello di chi lo crea), e **dorsi delle carte**, solo per
-te. Missioni, obiettivi e premi stanno in `site/js/campaign.js`. La difficoltà è tarata
+te; si scelgono con *Personalizza*, in alto accanto a *Regole* (in home e nella campagna).
+Missioni, obiettivi e premi stanno in `site/js/campaign.js`. La difficoltà è tarata
 facendo giocare le missioni a un bot esperto al posto tuo, che però non mira all'obiettivo:
 gli riesce in media una volta su due nel primo capitolo e circa una su quattro negli altri
 due (la partita lunga finale una su dieci); le stelle bonus molto più di rado. I premi viaggiano come

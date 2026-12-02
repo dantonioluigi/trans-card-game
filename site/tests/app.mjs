@@ -436,6 +436,7 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   loadApp();
   await sleep(10);
   check(prop("campaignPanel", "hidden") === false, "in home manca il pannello della campagna");
+  check(prop("btnStyle", "hidden") === false, "in home manca Personalizza in alto");
   check(String(prop("campaignMini", "textContent")).startsWith("4/12"), `avanzamento in home: ${prop("campaignMini", "textContent")}`);
 
   created.length = 0;
@@ -452,8 +453,10 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
     if (button) { created.length = 0; button.onclick(); }
     return !!button;
   };
+  // Personalizza sta in alto, accanto a Regole: in home e nella campagna, non a un tavolo.
+  check(prop("btnStyle", "hidden") === false, "nella campagna manca Personalizza in alto");
   created.length = 0;
-  click("btnCampStyle");
+  click("btnStyle");
   check(prop("styleOverlay", "hidden") === false, "«Personalizza» non si apre");
   check(!created.some((s) => s.textContent === "Tavolo bordeaux"), "in Personalizza c'e' un premio non ancora sbloccato");
   check(pick("Tavolo blu notte") && pick("Dorso a rombi rossi") && pick("Giocatore di circolo"), "in Personalizza mancano i premi sbloccati");
@@ -471,6 +474,7 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   check(await until(() => prop("screenGame", "hidden") === false), "la missione non parte");
   check(String(prop("chipRoom", "textContent")).startsWith("🎯 Prendi al massimo 3 prese"), `obiettivo in alto: ${prop("chipRoom", "textContent")}`);
   check(rootStore.dataset.felt === "notte", "nella missione il tavolo non ha il colore scelto");
+  check(prop("btnStyle", "hidden") === true, "durante la partita Personalizza occupa la barra in alto");
   const table = campaignLink.table;
   check(JSON.stringify(table.seats[0].look) === JSON.stringify({ title: "circolo", felt: "notte" }),
         `il tavolo non ha ricevuto i premi da mostrare: ${JSON.stringify(table.seats[0].look)}`);
