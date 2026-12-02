@@ -102,6 +102,7 @@ export class Table {
     this.chat = [];
     this.banned = new Set(); // id di chi l'host ha escluso: non rientra
     this._pumping = false;
+    this._pumpAgain = false;
     this._advanceTimer = null;
   }
 
@@ -428,10 +429,22 @@ export class Table {
   /* ------------------------------------------------------------ bot driver */
 
   pump() {
-    if (this._pumping) return;
+    // Un giro che finisce subito (es. tavolo senza partita) si spegne solo dopo, in
+    // un microtask: una richiesta arrivata nel frattempo non va persa, fa ripartire
+    // il giro. La campagna siede, aggiunge i bot e avvia tutto in un colpo solo, e
+    // senza questo i bot non muovevano mai. (In Python il giro parte dopo, come
+    // task, e legge lo stato gia' aggiornato.)
+    if (this._pumping) {
+      this._pumpAgain = true;
+      return;
+    }
     this._pumping = true;
     this._pumpLoop().finally(() => {
       this._pumping = false;
+      if (this._pumpAgain) {
+        this._pumpAgain = false;
+        this.pump();
+      }
     });
   }
 

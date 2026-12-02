@@ -603,6 +603,24 @@ function makeSession(table, name, playerId = null, secret = null) {
         "un giocatore senza premi ha un titolo o un tavolo colorato");
 }
 
+/* ----------------------------- i bot muovono anche se tutto parte in un colpo */
+
+{
+  // Come fa la campagna: si siede, si aggiunge un bot e si avvia senza aspettare
+  // niente. Il primo pump (senza partita) finiva dopo, e il secondo andava perso:
+  // il bot non dichiarava mai.
+  const table = new Table(newRoomCode());
+  const host = makeSession(table, "Luigi");
+  host.join();                       // dentro c'e' gia' un pump, a tavolo vuoto
+  table.addBot(host.id, "facile");
+  table.start(host.id);              // dichiara per primo chi siede dopo il mazziere: il bot
+  table.broadcast();
+  table.pump();
+  const deadline = Date.now() + 4000;
+  while (table.game.players[1].bid === null && Date.now() < deadline) await sleep(50);
+  check(table.game.players[1].bid !== null, "avviando tutto in un colpo il bot non dichiara mai");
+}
+
 if (failures.length) {
   console.error(`\n✗ ${failures.length} problemi su ${checks} controlli:\n`);
   for (const f of failures) console.error("  - " + f);

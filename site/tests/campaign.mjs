@@ -168,6 +168,22 @@ const sum = (rounds, score, margin) => ({ rounds, score, margin, won: margin > 0
   check(JSON.stringify(parseProgress("{rotto")) === JSON.stringify(emptyProgress()), "uno stato illeggibile non riparte da zero");
 }
 
+/* ------------------------------------------ i bot muovono da soli in missione */
+
+{
+  // Il guasto della rc11: in "Prima mano" dichiara per prima Nonna Pina e il gioco
+  // restava fermo per sempre. Qui nessuno muove al posto dei bot: devono farlo da soli.
+  const inbox = [];
+  const link = campaignTable({ onOpen() {}, onMessage: (m) => inbox.push(m), onClose() {} }, "prima-mano");
+  link.send({ type: "join", room: null, name: "Luigi", player_id: null, secret: null });
+  const game = link.table.game;
+  check(game.currentActor() === 1, "in Prima mano dovrebbe dichiarare per prima Nonna Pina");
+  const deadline = Date.now() + 4000;
+  while (game.players[1].bid === null && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+  check(game.players[1].bid !== null, "in missione il primo bot non dichiara mai: la partita resta ferma");
+  link.close();
+}
+
 /* ------------------------------------- ogni missione, giocata fino in fondo */
 
 for (const mission of MISSIONS) {
