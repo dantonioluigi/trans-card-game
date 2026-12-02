@@ -742,14 +742,42 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
   font-family: Georgia, "Times New Roman", serif;
 }
 :root[data-cards="antiche"]:not([data-mode="office"]) .card.red:not(.back) { color: #8f2a1d; }
+/* Carte d'oro: foglia d'oro laminata. Bande chiare e scure come i riflessi del
+   metallo, una grana sottile da lamina spazzolata, segni incisi e un lampo di luce
+   che ogni tanto ci passa sopra. Il lampo si muove con transform su un livello a
+   parte: costa poco anche sul telefono. */
 :root[data-cards="oro"]:not([data-mode="office"]) .card:not(.back) {
-  /* Una cornice dorata: un secondo sfondo sotto il bordo trasparente. */
-  border: 2px solid transparent;
+  overflow: hidden; /* il lampo resta dentro la carta */
+  border: 1px solid #7d5810;
+  color: #3a2804;
   background:
-    linear-gradient(160deg, #fffdf6, #f6e6b0) padding-box,
-    linear-gradient(135deg, #f9e27d, #b8860b 45%, #f9e27d 70%, #a87a12) border-box;
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .08) 0 1px, rgba(60, 35, 0, .06) 1px 2px),
+    linear-gradient(135deg, #9a6a15 0%, #f2d67a 14%, #c4912b 28%, #fff2ad 44%, #b78722 57%,
+                    #f5da83 70%, #a5741a 84%, #e8c462 100%);
 }
-:root[data-cards="oro"]:not([data-mode="office"]) .card:not(.back) .pip-big { color: #b8860b; opacity: .35; }
+:root[data-cards="oro"]:not([data-mode="office"]) .card.red:not(.back) { color: #7c1410; }
+:root[data-cards="oro"]:not([data-mode="office"]) .card:not(.back) .corner {
+  text-shadow: 0 1px 0 rgba(255, 246, 205, .75); /* inciso nel metallo */
+}
+:root[data-cards="oro"]:not([data-mode="office"]) .card:not(.back) .pip-big {
+  color: #5e3d05; opacity: .3; text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+}
+:root[data-cards="oro"]:not([data-mode="office"]) .card:not(.back)::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -150%; width: 150%;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, .6) 50%, transparent 75%);
+  animation: foil-glint 7s ease-in-out infinite;
+}
+/* Non tutte insieme: un'onda lungo la mano. */
+:root[data-cards="oro"]:not([data-mode="office"]) .card:nth-child(3n+2):not(.back)::after { animation-delay: .5s; }
+:root[data-cards="oro"]:not([data-mode="office"]) .card:nth-child(3n):not(.back)::after { animation-delay: 1s; }
+@keyframes foil-glint {
+  0%, 78% { transform: translateX(0); }
+  100% { transform: translateX(200%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-cards="oro"] .card::after { animation: none; display: none; }
+}
 
 /* ======================================================= modalita' ufficio --
    Grigi, pannelli bianchi e un solo accento viola, come le app da ufficio.
