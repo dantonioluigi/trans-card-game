@@ -40,14 +40,15 @@ def test_la_pagina_non_carica_nulla_da_fuori():
     assert "@import" not in PAGE and "url(" not in PAGE
 
 
-def test_contro_i_bot_serve_comunque_la_rete():
-    # room.js ha un tavolo locale (localTable), ma l'interfaccia non lo apre mai: ogni
-    # tavolo, anche solo coi bot, passa dal servizio di collegamento. L'informativa
-    # diceva il contrario; se un giorno l'app aprira' tavoli locali, si riscrive.
+def test_la_rete_serve_solo_ai_tavoli_con_gli_altri():
+    # "Crea un tavolo" passa dal servizio di collegamento anche se poi ci sono solo bot;
+    # la campagna e la "Partita contro i bot" usano il tavolo nella pagina (localTable).
+    # L'informativa deve dire proprio questo, in tutte e due le lingue.
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
-    if "local: true" not in app:
-        assert "non serve la rete" not in PAGE and "no network is" not in PAGE
-        assert "anche solo contro i bot" in PAGE and "even one with only bots" in PAGE
+    assert "local: true" in app and "mission: id" in app
+    assert "«Crea un tavolo»" in PAGE and "“Create a table”" in PAGE
+    assert "«Partita contro i bot» no" in PAGE and "“Game against the bots” do not" in PAGE
+    assert "non serve la rete" not in PAGE and "no network is" not in PAGE
 
 
 def test_il_titolare_e_chi_firma_la_licenza():
@@ -73,4 +74,4 @@ def test_la_campagna_si_gioca_senza_rete():
     imports = set(re.findall(r'from "\./([a-z0-9-]+)\.js"', source))
     assert imports <= {"engine", "looks", "room"}, imports
     assert "Peer" not in source and "fetch(" not in source and "WebSocket" not in source
-    assert "La campagna no" in PAGE and "The campaign does not" in PAGE
+    assert "La campagna e la" in PAGE and "The campaign and the" in PAGE

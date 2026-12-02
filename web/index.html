@@ -36,30 +36,33 @@
       <p class="tagline" data-office-key="office.tagline" data-i18n="home.tagline">Dichiara quante prese farai. Sbagliare costa.</p>
     </div>
 
+    <div class="home-name">
+      <label for="playerName" data-i18n="home.name">Il tuo nome</label>
+      <input id="playerName" maxlength="16" placeholder="Luigi" autocomplete="nickname">
+    </div>
+
+    <!-- Due strade, come nelle app di giochi di carte: da soli o con gli altri. -->
     <div class="panels">
-      <!-- Solo dove c'e' il tavolo nella pagina (sito statico e app): lo mostra app.js. -->
-      <div class="panel campaign-panel" id="campaignPanel" hidden>
-        <h2 data-i18n="camp.title">Campagna</h2>
-        <p class="hint" data-i18n="camp.panel_hint">Gioca da solo contro i bot, anche senza rete: sfide sempre più difficili e premi da sbloccare.</p>
-        <p class="camp-mini" id="campaignMini"></p>
-        <button class="primary" id="btnCampaign" type="button" data-i18n="camp.open">Apri la campagna</button>
+      <div class="panel" id="soloPanel">
+        <h2 data-i18n="home.solo">Da solo</h2>
+        <!-- La campagna c'e' solo dove esiste il tavolo nella pagina (sito statico e app). -->
+        <div id="campaignPanel" hidden>
+          <button class="primary" id="btnCampaign" type="button" data-i18n="camp.title">Campagna</button>
+          <p class="camp-mini" id="campaignMini"></p>
+        </div>
+        <button class="ghost wide" id="btnBots" type="button" data-i18n="home.bots">Partita contro i bot</button>
+        <p class="hint" id="botsHint" data-i18n="home.bots_hint" hidden>Scegli tu i bot e la durata. Si gioca anche senza rete.</p>
       </div>
 
-      <div class="panel">
-        <h2 data-i18n="home.new">Nuovo tavolo</h2>
-        <label for="nameNew" data-i18n="home.name">Il tuo nome</label>
-        <input id="nameNew" maxlength="16" placeholder="Luigi" autocomplete="nickname">
-        <button class="primary" id="btnCreate" type="button" data-i18n="home.create">Crea tavolo</button>
-        <p class="hint" data-i18n="home.create_hint">Ricevi un codice a 4 lettere da passare agli altri. Puoi riempire i posti liberi con i bot.</p>
-      </div>
-
-      <div class="panel">
-        <h2 data-i18n="home.join_title">Entra in un tavolo</h2>
-        <label for="nameJoin" data-i18n="home.name">Il tuo nome</label>
-        <input id="nameJoin" maxlength="16" placeholder="Luigi" autocomplete="nickname">
-        <label for="codeJoin" data-i18n="home.code">Codice tavolo</label>
-        <input id="codeJoin" maxlength="4" placeholder="ABCD" class="code-input" autocapitalize="characters">
-        <button class="primary" id="btnJoin" type="button" data-i18n="home.join">Entra</button>
+      <div class="panel" id="friendsPanel">
+        <h2 data-i18n="home.friends">Con gli amici</h2>
+        <button class="primary" id="btnCreate" type="button" data-i18n="home.create">Crea un tavolo</button>
+        <p class="hint" data-i18n="home.create_hint">Ricevi un codice di 4 lettere da passare agli altri. Puoi riempire i posti liberi con i bot.</p>
+        <label for="codeJoin" data-i18n="home.code">Hai un codice?</label>
+        <div class="join-row">
+          <input id="codeJoin" maxlength="4" placeholder="ABCD" class="code-input" autocapitalize="characters">
+          <button class="ghost" id="btnJoin" type="button" data-i18n="home.join">Entra</button>
+        </div>
       </div>
     </div>
     <p class="status" id="homeStatus" hidden></p>
@@ -89,7 +92,7 @@
   <section id="screenLobby" class="screen lobby" hidden>
     <div class="panel wide">
       <h2><span data-i18n="lobby.table">Tavolo</span> <span class="code-badge" id="lobbyCode">----</span></h2>
-      <p class="hint"><span data-i18n="lobby.share">Condividi il codice, oppure</span> <button class="linklike" id="btnCopyLink" type="button" data-i18n="lobby.copy">copia il link d'invito</button>.</p>
+      <p class="hint" id="lobbyShare"><span data-i18n="lobby.share">Condividi il codice, oppure</span> <button class="linklike" id="btnCopyLink" type="button" data-i18n="lobby.copy">copia il link d'invito</button>.</p>
 
       <ul class="seats" id="seatList"></ul>
 

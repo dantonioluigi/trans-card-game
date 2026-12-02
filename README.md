@@ -51,6 +51,11 @@ a un bot con un nome da bot, e i suoi messaggi spariscono. Le regole stanno nei
 Servono perché Google Play li chiede a ogni app con una chat; sui tablet l'app la
 mostra, sui telefoni no.
 
+**La home.** Il nome si scrive una volta sola, poi due strade, come nelle app di giochi
+di carte: *Da solo* (la campagna e una partita libera contro i bot, scegliendo bot e
+durata dalla lobby, anche senza rete) e *Con gli amici* (crea un tavolo, oppure entra con
+un codice).
+
 **Campagna.** Dalla home si gioca anche da soli: tre capitoli da quattro missioni
 contro bot con un nome (il circolo, il torneo, i maestri), tutte sul dispositivo e senza
 rete. Alcune sono partite intere, altre sfide di pochi round scelti, come tre round BUIO
@@ -338,9 +343,10 @@ vede solo la stretta di mano: le carte poi viaggiano dirette.
 
 **Privacy.** In un collegamento peer-to-peer ogni giocatore può vedere l'indirizzo
 IP degli altri (è come funziona WebRTC), e il broker pubblico vede i codici dei
-tavoli e gli IP di chi si collega, anche per le partite solo contro i bot: ogni
-tavolo si apre dal broker, così chi ha il codice può entrare quando vuole. Fra amici
-è irrilevante; con sconosciuti, no. L'informativa (`site/privacy.html`) elenca tutti
+tavoli e gli IP di chi si collega, per ogni tavolo creato con *Crea un tavolo*, anche se
+poi ci sono solo bot: così chi ha il codice può entrare quando vuole. La campagna e la
+*Partita contro i bot* invece si giocano nella pagina (`localTable`), senza broker. Fra
+amici è irrilevante; con sconosciuti, no. L'informativa (`site/privacy.html`) elenca tutti
 questi servizi, e `tests/test_privacy.py` fallisce se il codice ne usa uno che la
 pagina non nomina.
 

@@ -41,12 +41,14 @@
 
     /* home */
     "home.tagline": [null, "Declare how many tricks you'll take. Getting it wrong costs."],
-    "home.new": [null, "New table"],
     "home.name": [null, "Your name"],
-    "home.create": [null, "Create table"],
+    "home.create": [null, "Create a table"],
     "home.create_hint": [null, "You get a 4-letter code to share with the others. You can fill the empty seats with bots."],
-    "home.join_title": [null, "Join a table"],
-    "home.code": [null, "Table code"],
+    "home.code": [null, "Got a code?"],
+    "home.solo": [null, "On your own"],
+    "home.friends": [null, "With friends"],
+    "home.bots": [null, "Game against the bots"],
+    "home.bots_hint": [null, "Pick the bots and the length. Works offline too."],
     "home.join": [null, "Join"],
     "home.p2p_note": [null, "No-server version: games go straight from browser to browser."],
     "home.looking": ["Cerco il tavolo {room}…", "Looking for table {room}…"],
@@ -87,8 +89,6 @@
 
     /* campagna (i testi delle missioni stanno in site/js/campaign.js) */
     "camp.title": [null, "Campaign"],
-    "camp.panel_hint": [null, "Play alone against the bots, even offline: harder and harder challenges and rewards to unlock."],
-    "camp.open": [null, "Open the campaign"],
     "camp.style": [null, "Customize"],
     "camp.home": [null, "Home"],
     "camp.rewards": [null, "Rewards"],
@@ -194,6 +194,7 @@
 
     /* barra delle informazioni e posti */
     "chip.table": ["Tavolo {room}", "Table {room}"],
+    "chip.offline": ["Contro i bot", "Against the bots"],
     "chip.trump": ["Briscola {suitHtml}", "Trump {suitHtml}"],
     "chip.no_trump": ["Senza briscola", "No trump"],
     "chip.round": ["Round {n}/{total} · {title}", "Round {n}/{total} · {title}"],

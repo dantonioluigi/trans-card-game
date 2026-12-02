@@ -64,6 +64,7 @@
     player: null,      // il giocatore del riquadro "nascondi / segnala / escludi"
     view: "home",      // senza tavolo: la home o la campagna
     run: null,         // la missione in corso: { mission, result }
+    offline: false,    // partita contro i bot nella pagina, senza rete
   };
 
   // Le segnalazioni arrivano a chi sviluppa il gioco: e' il contatto dell'informativa.
@@ -202,6 +203,7 @@
   }
 
   function connect(room, name) {
+    app.offline = false;
     app.wantConnection = true;
     app.room = room || "";
     app.name = name || app.name;
@@ -259,7 +261,7 @@
 
   function handleMessage(msg) {
     // Una missione non e' un tavolo a cui tornare: niente id, segreto o codice salvati.
-    if (msg.type === "welcome" && app.run) { clearBusy(); return; }
+    if (msg.type === "welcome" && (app.run || app.offline)) { clearBusy(); return; }
     if (msg.type === "campaign_result") {
       if (app.run && msg.mission === app.run.mission) missionResult(msg);
       return;
@@ -364,7 +366,7 @@
   /* --- lobby --- */
 
   function renderLobby(state) {
-    $("chipRoom").textContent = t("chip.table", { room: state.room });
+    $("chipRoom").textContent = app.offline ? t("chip.offline") : t("chip.table", { room: state.room });
     $("chipRound").textContent = tr(state.mode_label);
     $("chipTrump").innerHTML = th("chip.trump", { suitHtml: suitHtml("H") });
     $("lobbyCode").textContent = state.room;
@@ -422,7 +424,10 @@
     // Presente solo nella versione peer-to-peer: la partita vive nella scheda
     // dell'host, e va detto a chi la sta tenendo aperta.
     const hostNote = $("p2pHostNote");
-    if (hostNote) hostNote.hidden = !state.is_host;
+    if (hostNote) hostNote.hidden = !state.is_host || app.offline;
+    // Offline il tavolo e' solo tuo: niente codice ne' link d'invito da passare.
+    $("lobbyCode").hidden = app.offline;
+    $("lobbyShare").hidden = app.offline;
 
     const enough = state.seats.length >= state.min_players;
     $("btnStart").disabled = !state.is_host || !enough;
@@ -456,7 +461,9 @@
 
     // In missione al posto del codice del tavolo c'e' l'obiettivo, sempre davanti.
     const mission = runMission();
-    $("chipRoom").textContent = mission ? "🎯 " + L(mission.goal.text) : t("chip.table", { room: state.room });
+    $("chipRoom").textContent = mission
+      ? "🎯 " + L(mission.goal.text)
+      : app.offline ? t("chip.offline") : t("chip.table", { room: state.room });
     $("chipRoom").title = mission ? L(mission.title) : "";
     setFelt(state.felt);
     $("chipRound").textContent = t("chip.round", {
@@ -1308,7 +1315,8 @@
     app.run = { mission: id, result: null };
     app.state = null;
     app.wantConnection = false;
-    const name = app.name || t("camp.you");
+    const name = homeName() || app.name || t("camp.you");
+    app.offline = false;
     app.link = window.TRANS_TRANSPORT.create({
       mission: id,
       onOpen: () => send({ type: "join", room: null, name, player_id: null, secret: null, look: visibleLook() }),
@@ -1350,6 +1358,37 @@
     $("campResultUnlocked").hidden = unlocked.length === 0;
     $("campResultUnlocked").textContent = unlocked.length ? t("camp.unlocked", { items: unlocked.join(", ") }) : "";
     $("btnCampNext").hidden = !camp().nextMission(loadProgress(), mission.id);
+  }
+
+  /** Il nome scritto in home, una volta sola per tutte le modalita'. */
+  function homeName() {
+    const name = $("playerName").value.trim();
+    if (name && name !== app.name) {
+      app.name = name;
+      store.set("name", name);
+    }
+    return name;
+  }
+
+  /**
+   * "Partita contro i bot": un tavolo nella pagina (localTable), senza rete ne'
+   * servizi esterni. Si passa dalla lobby per scegliere bot e durata. Col server
+   * Python il tavolo nella pagina non c'e': allora e' un tavolo normale del server.
+   */
+  function startOffline() {
+    const name = homeName() || app.name || t("camp.you");
+    if (!window.TRANS_TRANSPORT) return connect("", name);
+    if (app.link) app.link.close();
+    app.run = null;
+    app.offline = true;
+    app.state = null;
+    app.wantConnection = false;
+    app.link = window.TRANS_TRANSPORT.create({
+      local: true,
+      onOpen: () => send({ type: "join", room: null, name, player_id: null, secret: null, look: visibleLook() }),
+      onMessage: handleMessage,
+      onClose: () => {},
+    });
   }
 
   /** "Esci" o "Campagna" durante una missione: si torna alla campagna, non alla home. */
@@ -1398,20 +1437,19 @@
 
   function wire() {
     applyMode();
-    $("nameNew").value = app.name;
-    $("nameJoin").value = app.name;
+    $("playerName").value = app.name;
     const hash = location.hash.replace("#", "").toUpperCase();
     if (hash) $("codeJoin").value = hash;
 
     $("btnCreate").onclick = () => {
-      const name = $("nameNew").value.trim();
+      const name = homeName();
       if (!name) return toast(t("toast.name"));
       $("homeError").hidden = true;
       connect("", name);
     };
 
     $("btnJoin").onclick = () => {
-      const name = $("nameJoin").value.trim();
+      const name = homeName();
       const code = $("codeJoin").value.trim().toUpperCase();
       if (!name) return toast(t("toast.name"));
       if (code.length !== 4) return toast(t("toast.code"));
@@ -1420,10 +1458,13 @@
     };
 
     $("codeJoin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnJoin").click(); });
-    $("nameNew").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnCreate").click(); });
+    $("btnBots").onclick = startOffline;
+    // "Anche senza rete" e' vero solo dove il tavolo vive nella pagina (sito statico e app).
+    $("botsHint").hidden = !window.TRANS_TRANSPORT;
 
     $("btnLeave").onclick = () => {
       if (app.run) return leaveMission();
+      app.offline = false;
       app.wantConnection = false;
       if (app.link) app.link.close();
       app.link = null;

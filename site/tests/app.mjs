@@ -89,7 +89,7 @@ define("I18N", createRequire(import.meta.url)("../../web/i18n.js"));
 
 // Il trasporto finto: i messaggi dell'app vanno dritti al tavolo, quelli del
 // tavolo dritti all'app.
-const { Table, handleClientMessage } = await import("../js/room.js");
+const { Table, handleClientMessage, localTable } = await import("../js/room.js");
 const bots = await import("../js/bots.js");
 
 const table = new Table("ABCD");
@@ -100,12 +100,18 @@ const deliver = (msg) => session.sink(msg);
 // La campagna, quando il test la carica: le missioni usano il loro tavolo vero.
 let campaignModule = null;
 let campaignLink = null;
+let offlineLink = null;
 
 window.TRANS_TRANSPORT = {
   create(handlers) {
     if (handlers.mission && campaignModule) {
       campaignLink = campaignModule.campaignTable(handlers, handlers.mission);
       return campaignLink;
+    }
+    // "Partita contro i bot": il tavolo nella pagina, quello vero.
+    if (handlers.local) {
+      offlineLink = localTable(handlers);
+      return offlineLink;
     }
     appHandlers = handlers;
     setTimeout(() => handlers.onOpen(), 0);
@@ -535,6 +541,35 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   check(String(prop("campaignMini", "textContent")).startsWith("12/12"), "dopo lo sblocco la home mostra ancora i vecchi progressi");
   tap(7);
   check(stars() === 0 && !localStore.get("trans.look")?.includes("quattro"), "con tutto sbloccato il gesto non riparte da zero");
+}
+
+/* ------------------------------------------------- partita contro i bot, offline */
+
+{
+  // La home chiede il nome una volta sola: vale per tutte le strade.
+  loc.hash = "";
+  loadApp();
+  await sleep(10);
+  check(prop("botsHint", "hidden") === false, "manca 'anche senza rete' dove il tavolo vive nella pagina");
+  element("playerName").value = "Mario";
+  const pidBefore = localStore.get("trans.pid");
+  historyCalls.length = 0;
+  click("btnBots");
+  check(await until(() => prop("screenLobby", "hidden") === false), "«Partita contro i bot» non porta alla lobby");
+  check(localStore.get("trans.name") === "Mario", "il nome della home non e' stato usato e ricordato");
+  check(prop("lobbyCode", "hidden") === true && prop("lobbyShare", "hidden") === true,
+        "offline la lobby mostra ancora codice e link d'invito");
+  check(localStore.get("trans.pid") === pidBefore && historyCalls.length === 0,
+        "la partita offline ha salvato un tavolo a cui tornare");
+
+  // Bot e partita si scelgono dalla lobby come sempre; in alto niente codice del tavolo.
+  offlineLink.send({ type: "add_bot", level: "facile" });
+  offlineLink.send({ type: "start" });
+  check(await until(() => prop("screenGame", "hidden") === false), "la partita offline non parte");
+  check(prop("chipRoom", "textContent") === "Contro i bot", `in alto: ${prop("chipRoom", "textContent")}`);
+
+  click("btnLeave");
+  check(prop("screenHome", "hidden") === false, "«Esci» dalla partita offline non torna alla home");
 }
 
 function renderCampaignAgain() {
