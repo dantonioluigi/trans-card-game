@@ -4,7 +4,7 @@
  * due obiettivi bonus (altre due stelle, che valgono solo se l'obiettivo riesce
  * nella stessa partita). Un capitolo si apre finendo tutte le missioni di quello
  * prima; capitoli e stelle sbloccano i premi: titoli e tavoli, che vedono anche
- * gli altri giocatori (looks.js), e dorsi delle carte, solo per te.
+ * gli altri giocatori (looks.js), e stili delle carte, solo per te.
  *
  * Qui stanno solo dati e funzioni pure, piu' il tavolo della missione
  * (campaignTable, costruito come localTable): dove salvare i progressi lo decide
@@ -327,8 +327,9 @@ export function evaluate(mission, summary) {
 
 /**
  * Titoli e tavoli: li vedono anche gli altri al tavolo (gli id stanno in
- * looks.js). Dorsi: solo per te. I nomi li traduce web/i18n.js (title.*, felt.*,
- * back.*): li legge anche chi non ha la campagna.
+ * looks.js). Stili delle carte: solo per te, sulle carte che vedi in mano e sul
+ * tavolo. I nomi li traduce web/i18n.js (title.*, felt.*, cards.*): li legge anche
+ * chi non ha la campagna.
  */
 export const REWARDS = [
   { id: "title:circolo", kind: "title", value: "circolo", unlock: { chapter: "circolo" } },
@@ -337,13 +338,13 @@ export const REWARDS = [
   { id: "felt:bordeaux", kind: "felt", value: "bordeaux", unlock: { chapter: "torneo" } },
   { id: "title:maestro", kind: "title", value: "maestro", unlock: { chapter: "maestri" } },
   { id: "felt:oro", kind: "felt", value: "oro", unlock: { chapter: "maestri" } },
-  { id: "back:rombi", kind: "back", value: "rombi", unlock: { stars: 9 } },
-  { id: "back:reale", kind: "back", value: "reale", unlock: { stars: 18 } },
-  { id: "back:oro", kind: "back", value: "oro", unlock: { stars: STAR_TOTAL } },
+  { id: "cards:quattro", kind: "cards", value: "quattro", unlock: { stars: 9 } },
+  { id: "cards:antiche", kind: "cards", value: "antiche", unlock: { stars: 18 } },
+  { id: "cards:oro", kind: "cards", value: "oro", unlock: { stars: STAR_TOTAL } },
   { id: "title:leggenda", kind: "title", value: "leggenda", unlock: { stars: STAR_TOTAL } },
 ];
 
-export const BACKS = REWARDS.filter((r) => r.kind === "back").map((r) => r.value);
+export const CARDS = REWARDS.filter((r) => r.kind === "cards").map((r) => r.value);
 
 // I premi che si vedono al tavolo devono essere quelli che il tavolo accetta.
 for (const r of REWARDS) {
@@ -361,6 +362,16 @@ for (const r of REWARDS) {
  */
 export function emptyProgress() {
   return { v: 1, missions: {} };
+}
+
+/** Tutto fatto, tutte le stelle: per provare i premi senza giocare tutta la campagna. */
+export function completeProgress() {
+  return {
+    v: 1,
+    missions: Object.fromEntries(MISSIONS.map((m) => [
+      m.id, { done: true, stars: m.stars.map(() => true), best: null, tries: 0 },
+    ])),
+  };
 }
 
 /** Legge lo stato salvato senza fidarsi: quello che non torna si scarta. */
@@ -455,7 +466,7 @@ export function recordResult(progress, missionId, evaluation, score) {
 
 /** Quello che si puo' indossare: per ogni tipo, i valori gia' sbloccati. */
 export function equippable(progress) {
-  const out = { title: [], felt: [], back: [] };
+  const out = { title: [], felt: [], cards: [] };
   for (const r of unlockedRewards(progress)) out[r.kind].push(r.value);
   return out;
 }
@@ -471,7 +482,7 @@ export function cleanEquipped(raw, progress) {
   const can = equippable(progress);
   const look = {};
   if (data && typeof data === "object") {
-    for (const kind of ["title", "felt", "back"]) {
+    for (const kind of ["title", "felt", "cards"]) {
       if (can[kind].includes(data[kind])) look[kind] = data[kind];
     }
   }
@@ -564,8 +575,8 @@ export function campaignTable(handlers, missionId) {
 // in window.TRANS_TRANSPORT. Nei test (Node) window non c'e'.
 if (typeof window !== "undefined") {
   window.TRANS_CAMPAIGN = {
-    CHAPTERS, MISSIONS, REWARDS, BACKS, STAR_TOTAL,
-    emptyProgress, parseProgress, missionStars, totalStars, missionsDone, chapterDone, chapterOpen,
+    CHAPTERS, MISSIONS, REWARDS, CARDS, STAR_TOTAL,
+    emptyProgress, completeProgress, parseProgress, missionStars, totalStars, missionsDone, chapterDone, chapterOpen,
     missionOpen, rewardUnlocked, unlockedRewards, nextMission, recordResult, equippable, cleanEquipped,
   };
 }

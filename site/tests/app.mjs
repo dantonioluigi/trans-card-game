@@ -459,10 +459,10 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   click("btnStyle");
   check(prop("styleOverlay", "hidden") === false, "«Personalizza» non si apre");
   check(!created.some((s) => s.textContent === "Tavolo bordeaux"), "in Personalizza c'e' un premio non ancora sbloccato");
-  check(pick("Tavolo blu notte") && pick("Dorso a rombi rossi") && pick("Giocatore di circolo"), "in Personalizza mancano i premi sbloccati");
+  check(pick("Tavolo blu notte") && pick("Carte a quattro colori") && pick("Giocatore di circolo"), "in Personalizza mancano i premi sbloccati");
   const look = JSON.parse(localStore.get("trans.look") || "{}");
-  check(look.felt === "notte" && look.back === "rombi" && look.title === "circolo", `premi scelti non salvati: ${JSON.stringify(look)}`);
-  check(rootStore.dataset.back === "rombi", "il dorso scelto non si applica");
+  check(look.felt === "notte" && look.cards === "quattro" && look.title === "circolo", `premi scelti non salvati: ${JSON.stringify(look)}`);
+  check(rootStore.dataset.cards === "quattro", "lo stile delle carte scelto non si applica");
   click("btnCloseStyle");
 
   // Una missione del secondo capitolo: riquadro, partita offline, esito salvato.
@@ -516,6 +516,25 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   // Una missione non e' un tavolo a cui tornare: ne' id salvato, ne' codice nell'indirizzo.
   check(localStore.get("trans.pid") === pidBefore && historyCalls.length === 0,
         "la missione ha salvato un id o scritto un codice di tavolo nell'indirizzo");
+}
+
+{
+  // Il gesto nascosto: sette tocchi sul titolo "Campagna", con conferma.
+  const stars = () => campaignModule.totalStars(campaignModule.parseProgress(localStore.get("trans.campaign") || ""));
+  const tap = (n) => { for (let i = 0; i < n; i++) click("campTitle"); };
+  const before = stars();
+  globalThis.confirm = () => true;
+  tap(6);
+  check(stars() === before, "sei tocchi bastano gia' a sbloccare tutto");
+  globalThis.confirm = () => false;
+  tap(7);
+  check(stars() === before, "rifiutando la conferma la campagna e' cambiata lo stesso");
+  globalThis.confirm = () => true;
+  tap(7);
+  check(stars() === campaignModule.STAR_TOTAL, "sette tocchi e conferma non sbloccano tutto");
+  check(String(prop("campaignMini", "textContent")).startsWith("12/12"), "dopo lo sblocco la home mostra ancora i vecchi progressi");
+  tap(7);
+  check(stars() === 0 && !localStore.get("trans.look")?.includes("quattro"), "con tutto sbloccato il gesto non riparte da zero");
 }
 
 function renderCampaignAgain() {

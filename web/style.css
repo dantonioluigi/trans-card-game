@@ -730,18 +730,26 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
 :root[data-felt="oro"] { --felt-a: #3a3326; --felt-b: #0d0b07; }
 :root[data-felt="oro"]:not([data-mode="office"]) .felt { border-color: var(--gold-dim); box-shadow: inset 0 0 0 2px rgba(227, 195, 119, .35), var(--shadow); }
 
-/* I dorsi sbloccati: si vedono solo sul proprio schermo (nel round BUIO). */
-[data-back="rombi"] .card.back {
+/* Gli stili delle carte sbloccati: solo sul proprio schermo, sulle carte in mano e
+   sul tavolo. Niente ombre: le usano carta vincente, carte giocabili e passaggio
+   del mouse. In modalita' ufficio le carte restano quelle sobrie. */
+:root[data-cards="quattro"]:not([data-mode="office"]) .card[data-suit="D"] { color: #1d5fc4; }
+:root[data-cards="quattro"]:not([data-mode="office"]) .card[data-suit="C"] { color: #17803d; }
+:root[data-cards="antiche"]:not([data-mode="office"]) .card:not(.back) {
+  background: linear-gradient(160deg, #f8eed6, #e6d3a8);
+  border-color: rgba(92, 64, 26, .45);
+  color: #2a2016;
+  font-family: Georgia, "Times New Roman", serif;
+}
+:root[data-cards="antiche"]:not([data-mode="office"]) .card.red:not(.back) { color: #8f2a1d; }
+:root[data-cards="oro"]:not([data-mode="office"]) .card:not(.back) {
+  /* Una cornice dorata: un secondo sfondo sotto il bordo trasparente. */
+  border: 2px solid transparent;
   background:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, .12) 0 2px, transparent 2px 9px),
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .12) 0 2px, transparent 2px 9px),
-    #8b1e24;
+    linear-gradient(160deg, #fffdf6, #f6e6b0) padding-box,
+    linear-gradient(135deg, #f9e27d, #b8860b 45%, #f9e27d 70%, #a87a12) border-box;
 }
-[data-back="reale"] .card.back { background: repeating-linear-gradient(135deg, #1e3f8a 0 6px, #142c63 6px 12px); }
-[data-back="oro"] .card.back {
-  background: repeating-linear-gradient(45deg, #d9b25a 0 5px, #a8822f 5px 10px);
-  border-color: rgba(90, 60, 10, .6);
-}
+:root[data-cards="oro"]:not([data-mode="office"]) .card:not(.back) .pip-big { color: #b8860b; opacity: .35; }
 
 /* ======================================================= modalita' ufficio --
    Grigi, pannelli bianchi e un solo accento viola, come le app da ufficio.

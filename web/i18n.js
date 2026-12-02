@@ -99,10 +99,10 @@
     "camp.retry": [null, "Try again"],
     "camp.next": [null, "Next mission"],
     "camp.back": [null, "Campaign"],
-    "camp.style_hint": [null, "Everyone sees your title and your table at the tables you create; only you see the card back."],
+    "camp.style_hint": [null, "Everyone sees your title and your table at the tables you create; only you see your card style."],
     "camp.kind_title": [null, "Title"],
     "camp.kind_felt": [null, "Table"],
-    "camp.kind_back": [null, "Card back"],
+    "camp.kind_cards": [null, "Cards"],
     "camp.progress": ["{done}/{total} missioni · {stars}/{max} ★", "{done}/{total} missions · {stars}/{max} ★"],
     "camp.chapter": ["Capitolo {n} · {title}", "Chapter {n} · {title}"],
     "camp.locked": ["Finisci «{title}» per aprire questo capitolo.", "Finish “{title}” to open this chapter."],
@@ -119,6 +119,14 @@
     "camp.you": ["Tu", "You"],
     "camp.none": ["Nessuno", "None"],
     "camp.classic": ["Classico", "Classic"],
+    "camp.unlock_confirm": [
+      "Sbloccare tutta la campagna per provarla? Missioni, stelle e premi risulteranno fatti su questo dispositivo.",
+      "Unlock the whole campaign for testing? Missions, stars and rewards will show as done on this device.",
+    ],
+    "camp.reset_confirm": [
+      "Riportare la campagna a zero su questo dispositivo?",
+      "Reset the campaign on this device?",
+    ],
 
     /* i premi della campagna: i titoli si leggono anche sotto il nome degli altri */
     "title.circolo": ["Giocatore di circolo", "Club player"],
@@ -128,9 +136,9 @@
     "felt.notte": ["Tavolo blu notte", "Midnight blue table"],
     "felt.bordeaux": ["Tavolo bordeaux", "Burgundy table"],
     "felt.oro": ["Tavolo oro nero", "Black and gold table"],
-    "back.rombi": ["Dorso a rombi rossi", "Red diamond back"],
-    "back.reale": ["Dorso blu reale", "Royal blue back"],
-    "back.oro": ["Dorso d'oro", "Golden back"],
+    "cards.quattro": ["Carte a quattro colori", "Four-colour cards"],
+    "cards.antiche": ["Carte antiche", "Vintage cards"],
+    "cards.oro": ["Carte d'oro", "Golden cards"],
 
     /* le carte lette ad alta voce dai lettori di schermo */
     "card.name": ["{rank} di {suit}", "{rank} of {suit}"],

@@ -6,8 +6,8 @@
  */
 
 import {
-  BACKS, CHAPTERS, MISSIONS, REWARDS, STAR_TOTAL, campaignTable, chapterDone, chapterOpen, cleanEquipped,
-  emptyProgress, equippable, evaluate, missionOpen, missionStars, nextMission, parseProgress, recordResult,
+  CARDS, CHAPTERS, MISSIONS, REWARDS, STAR_TOTAL, campaignTable, chapterDone, chapterOpen, cleanEquipped,
+  completeProgress, emptyProgress, equippable, evaluate, missionOpen, missionStars, nextMission, parseProgress, recordResult,
   summarize, totalStars, unlockedRewards,
 } from "../js/campaign.js";
 import { Game, MAX_PLAYERS, RoundKind, buildSchedule, customSchedule } from "../js/engine.js";
@@ -53,7 +53,7 @@ check(new Set(REWARDS.map((r) => r.id)).size === REWARDS.length, "due premi con 
 const shown = (kind) => REWARDS.filter((r) => r.kind === kind).map((r) => r.value).sort().join();
 check(shown("title") === [...TITLES].sort().join(), "titoli dei premi e titoli accettati dal tavolo non coincidono");
 check(shown("felt") === [...FELTS].sort().join(), "tavoli dei premi e tavoli accettati dal tavolo non coincidono");
-check(BACKS.length === 3, "i dorsi dovrebbero essere tre");
+check(CARDS.length === 3, "gli stili delle carte dovrebbero essere tre");
 
 /* ------------------------------------------------- lo schedule fatto a mano */
 
@@ -155,9 +155,9 @@ const sum = (rounds, score, margin) => ({ rounds, score, margin, won: margin > 0
   check(nextMission(emptyProgress(), "partita-circolo") === null, "la missione dopo, se chiusa, non va proposta");
 
   // Cosa si puo' indossare, e un look salvato con premi non sbloccati.
-  check(JSON.stringify(equippable(progress)) === JSON.stringify({ title: ["circolo"], felt: ["notte"], back: [] }),
+  check(JSON.stringify(equippable(progress)) === JSON.stringify({ title: ["circolo"], felt: ["notte"], cards: [] }),
         "premi indossabili sbagliati");
-  const look = cleanEquipped(JSON.stringify({ title: "maestro", felt: "notte", back: "oro", extra: "<b>" }), progress);
+  const look = cleanEquipped(JSON.stringify({ title: "maestro", felt: "notte", cards: "oro", extra: "<b>" }), progress);
   check(JSON.stringify(look) === JSON.stringify({ felt: "notte" }), `look non ripulito: ${JSON.stringify(look)}`);
   check(JSON.stringify(cleanEquipped("{rotto", progress)) === "{}", "un look illeggibile non diventa vuoto");
 
@@ -166,6 +166,12 @@ const sum = (rounds, score, margin) => ({ rounds, score, margin, won: margin > 0
   const dirty = parseProgress(JSON.stringify({ missions: { "prima-mano": { done: "si", stars: [true, true] }, boh: { done: true } } }));
   check(missionStars(dirty, "prima-mano") === 0 && !("boh" in dirty.missions), "uno stato salvato sporco e' stato creduto");
   check(JSON.stringify(parseProgress("{rotto")) === JSON.stringify(emptyProgress()), "uno stato illeggibile non riparte da zero");
+
+  // Il gesto nascosto per provare: tutto fatto, tutte le stelle, tutti i premi.
+  const all = completeProgress();
+  check(totalStars(all) === STAR_TOTAL && unlockedRewards(all).length === REWARDS.length,
+        "completeProgress non sblocca tutto");
+  check(JSON.stringify(parseProgress(JSON.stringify(all))) === JSON.stringify(all), "lo stato 'tutto fatto' non si rilegge uguale");
 }
 
 /* ------------------------------------------ i bot muovono da soli in missione */

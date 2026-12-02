@@ -119,6 +119,7 @@
     const el = document.createElement("div");
     el.className = "card " + (RED.has(suit) ? "red " : "") + classes;
     el.dataset.card = code;
+    el.dataset.suit = suit; // per lo stile "quattro colori"
     el.setAttribute("role", "img");
     el.setAttribute("aria-label", cardName(rank, suit));
     const symbol = SUITS[suit] || "?";
@@ -1086,7 +1087,7 @@
   const LOOK_NAMES = {
     title: { circolo: "title.circolo", campione: "title.campione", maestro: "title.maestro", leggenda: "title.leggenda" },
     felt: { notte: "felt.notte", bordeaux: "felt.bordeaux", oro: "felt.oro" },
-    back: { rombi: "back.rombi", reale: "back.reale", oro: "back.oro" },
+    cards: { quattro: "cards.quattro", antiche: "cards.antiche", oro: "cards.oro" },
   };
 
   function lookName(kind, value) {
@@ -1111,10 +1112,10 @@
 
   function saveLook(look) {
     store.set("look", JSON.stringify(look));
-    applyBack();
+    applyCards();
   }
 
-  /** Quello che vedono gli altri al tavolo: titolo e tavolo. Il dorso resta tuo. */
+  /** Quello che vedono gli altri al tavolo: titolo e tavolo. Lo stile delle carte resta tuo. */
   function visibleLook() {
     const look = loadLook();
     const out = {};
@@ -1123,11 +1124,11 @@
     return out;
   }
 
-  function applyBack() {
-    const back = loadLook().back;
+  function applyCards() {
+    const cards = loadLook().cards;
     const root = document.documentElement;
-    if (back) root.dataset.back = back;
-    else delete root.dataset.back;
+    if (cards) root.dataset.cards = cards;
+    else delete root.dataset.cards;
   }
 
   /** Il tavolo e' di chi lo crea: il colore arriva con lo stato. Fuori dal gioco, quello di sempre. */
@@ -1229,6 +1230,35 @@
       li.textContent = `${got ? "✓" : "🔒"} ${lookName(reward.kind, reward.value)} — ${need}`;
       rewards.appendChild(li);
     });
+  }
+
+  // Per provare la campagna senza giocarla tutta: sette tocchi sul titolo
+  // "Campagna" e, dopo una conferma, tutto risulta fatto (o, se lo e' gia', si
+  // riparte da zero). Nascosto ma senza segreti: i progressi stanno solo su questo
+  // dispositivo, e chi sa usare la console del browser poteva gia' cambiarli.
+  const SECRET_TAPS = 7;
+  const SECRET_WINDOW_MS = 4000;
+  let secretTaps = [];
+
+  function secretTap() {
+    const C = camp();
+    if (!C) return;
+    const now = Date.now();
+    secretTaps = secretTaps.filter((at) => now - at < SECRET_WINDOW_MS);
+    secretTaps.push(now);
+    if (secretTaps.length < SECRET_TAPS) return;
+    secretTaps = [];
+    const progress = loadProgress();
+    const everything = C.totalStars(progress) === C.STAR_TOTAL;
+    if (!window.confirm(t(everything ? "camp.reset_confirm" : "camp.unlock_confirm"))) return;
+    if (everything) {
+      saveProgress(C.emptyProgress());
+      saveLook({});
+    } else {
+      saveProgress(C.completeProgress());
+    }
+    renderCampaign();
+    renderHomeCampaign();
   }
 
   let pendingMission = null;
@@ -1343,8 +1373,8 @@
     if (!C) return;
     const can = C.equippable(loadProgress());
     const look = loadLook();
-    const boxes = { title: "styleTitle", felt: "styleFelt", back: "styleBack" };
-    for (const kind of ["title", "felt", "back"]) {
+    const boxes = { title: "styleTitle", felt: "styleFelt", cards: "styleCards" };
+    for (const kind of ["title", "felt", "cards"]) {
       const box = $(boxes[kind]);
       box.innerHTML = "";
       for (const value of [null, ...can[kind]]) {
@@ -1406,7 +1436,8 @@
 
     // Campagna: il pannello in home c'e' solo dove esiste il tavolo nella pagina.
     renderHomeCampaign();
-    applyBack();
+    applyCards();
+    $("campTitle").onclick = secretTap;
     $("btnCampaign").onclick = showCampaign;
     $("btnCampHome").onclick = showHomeView;
     $("btnStyle").onclick = openStyle;
