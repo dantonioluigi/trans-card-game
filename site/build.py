@@ -129,7 +129,7 @@ EXTRA_CSS = """
 .hint.warn { color: var(--gold); }
 /* Il link alla privacy deve restare raggiungibile anche nel layout compatto da
    telefono in orizzontale, che nasconde le altre note. */
-.tagline.small.links { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; justify-content: center; }
+.tagline.small.links { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; justify-content: flex-start; }
 .tagline.small.links a, .tagline.small.links .linklike { color: inherit; font-size: inherit; }
 [data-mode="office"] .tagline.small.links { display: none; }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -238,6 +238,8 @@ def content_security_policy(inline_scripts: str) -> str:
         "default-src 'none'",
         "script-src " + " ".join(["'self'"] + hashes),
         "style-src 'self'",
+        # I caratteri viaggiano col sito (web/fonts): nessun servizio di font esterno.
+        "font-src 'self'",
         "img-src 'self' data:",
         "connect-src " + " ".join(connect),
         "base-uri 'none'",
@@ -310,6 +312,8 @@ def main() -> None:
     (DIST / "index.html").write_text(transform_index((WEB / "index.html").read_text(), version))
     (DIST / "style.css").write_text((WEB / "style.css").read_text() + EXTRA_CSS)
     shutil.copy2(WEB / "app.js", DIST / "app.js")
+    # Bodoni Moda e Titillium Web (licenza OFL, in licenze.html): solo da qui, mai da Google.
+    shutil.copytree(WEB / "fonts", DIST / "fonts")
     shutil.copy2(WEB / "i18n.js", DIST / "i18n.js")
 
     for module in modules:

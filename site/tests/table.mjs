@@ -9,6 +9,7 @@
  */
 
 import {
+  BOT_PLAY_DELAY, TRICK_PAUSE,
   Table, cleanName, handleClientMessage, localTable, newPlayerId, newRoomCode, newSecret, silentSessions,
 } from "../js/room.js";
 
@@ -619,6 +620,48 @@ function makeSession(table, name, playerId = null, secret = null) {
   const deadline = Date.now() + 4000;
   while (table.game.players[1].bid === null && Date.now() < deadline) await sleep(50);
   check(table.game.players[1].bid !== null, "avviando tutto in un colpo il bot non dichiara mai");
+}
+
+/* -------------------- la presa chiusa da una persona resta sul panno anche lei */
+
+{
+  // Se la presa la chiude un bot, il tavolo aspetta TRICK_PAUSE prima della carta
+  // dopo. Se la chiudeva una persona no: il bot che l'aveva vinta apriva la
+  // prossima dopo BOT_PLAY_DELAY e la presa spariva prima di volare da chi l'ha presa.
+  const table = new Table(newRoomCode());
+  const host = makeSession(table, "Luigi");
+  host.join();
+  const guest = makeSession(table, "Anna");
+  guest.join();
+  host.send({ type: "start" });
+  const game = table.game;
+  const hostAt = game.players.findIndex((p) => p.id === host.id);
+  const guestAt = 1 - hostAt;
+  const sessions = { [hostAt]: host, [guestAt]: guest };
+
+  // A mano e senza timer (sono due persone): fino a una presa chiusa dall'host e
+  // vinta dall'ospite, che quindi apre la prossima.
+  const ready = () => game.phase === "playing" && game.currentTrick.length === 0 && game.lastTrick
+    && game.lastTrick.winner === guestAt && game.lastTrick.plays.at(-1).player === hostAt;
+  let guard = 0;
+  while (!ready()) {
+    if (++guard > 2000 || game.isOver) throw new Error("nessuna presa chiusa dall'host e vinta dall'ospite");
+    if (game.phase === "round_over") { host.send({ type: "next_round" }); continue; }
+    const who = sessions[game.currentActor()];
+    const view = who.last("state").game;
+    if (view.legal_bids.length) who.send({ type: "bid", value: view.legal_bids[0] });
+    else who.send({ type: "play", card: view.legal_cards[0] });
+  }
+
+  // L'ospite se ne va: al suo posto gioca il computer, che deve aspettare.
+  const start = Date.now();
+  table.leave(guest.id);
+  table.pump();
+  while (game.currentTrick.length === 0 && Date.now() - start < TRICK_PAUSE + BOT_PLAY_DELAY + 2000) await sleep(20);
+  const waited = Date.now() - start;
+  check(game.currentTrick.length === 1, "il posto rimasto senza giocatore non ha aperto la presa");
+  check(waited >= TRICK_PAUSE, `dopo una presa chiusa da una persona il bot ha aperto dopo ${waited} ms`);
+  table.leave(host.id);
 }
 
 if (failures.length) {

@@ -449,6 +449,8 @@ export class Table {
   }
 
   async _pumpLoop() {
+    // Dopo una presa chiusa da un bot la pausa c'e' gia' stata, in fondo al giro.
+    let paused = false;
     for (;;) {
       const game = this.game;
       if (!game || game.isOver) return;
@@ -469,6 +471,16 @@ export class Table {
       const actor = game.currentActor();
       if (actor === null || !this.playsItself(this.seats[actor])) return;
 
+      // Presa appena chiusa da un umano: il bot che apre la prossima aspetta come
+      // dopo una chiusa da un bot. Cosi' la presa resta sul panno e vola da chi
+      // l'ha vinta, invece di sparire sotto la carta nuova.
+      if (!paused && game.phase === Phase.PLAYING && game.currentTrick.length === 0 && game.lastTrick) {
+        paused = true;
+        await sleep(TRICK_PAUSE);
+        continue;
+      }
+      paused = false;
+
       const trickWasClosing = game.currentTrick.length === game.n - 1;
       await sleep(game.phase === Phase.BIDDING ? BOT_BID_DELAY : BOT_PLAY_DELAY);
 
@@ -483,7 +495,10 @@ export class Table {
       }
       this.broadcast();
 
-      if (trickWasClosing) await sleep(TRICK_PAUSE);
+      if (trickWasClosing) {
+        await sleep(TRICK_PAUSE);
+        paused = true;
+      }
     }
   }
 

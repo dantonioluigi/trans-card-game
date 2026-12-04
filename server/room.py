@@ -468,6 +468,8 @@ class Room:
 
     async def _pump_loop(self) -> None:
         """Gira finche' il turno e' di un bot (o di un umano disconnesso)."""
+        # Dopo una presa chiusa da un bot la pausa c'e' gia' stata, in fondo al giro.
+        paused = False
         while True:
             game = self.game
             if game is None or game.is_over:
@@ -489,6 +491,16 @@ class Room:
             if actor is None or not self.seats[actor].plays_itself:
                 return
 
+            # Presa appena chiusa da un umano: il bot che apre la prossima aspetta
+            # come dopo una chiusa da un bot. Cosi' la presa resta sul panno e vola
+            # da chi l'ha vinta, invece di sparire sotto la carta nuova.
+            if (not paused and game.phase is Phase.PLAYING
+                    and not game.current_trick and game.last_trick):
+                paused = True
+                await asyncio.sleep(TRICK_PAUSE)
+                continue
+            paused = False
+
             trick_was_closing = len(game.current_trick) == game.n - 1
             delay = BOT_BID_DELAY if game.phase is Phase.BIDDING else BOT_PLAY_DELAY
             await asyncio.sleep(delay)
@@ -507,6 +519,7 @@ class Room:
 
             if trick_was_closing:
                 await asyncio.sleep(TRICK_PAUSE)
+                paused = True
 
     def _everyone_is_automatic(self) -> bool:
         return all(s.plays_itself for s in self.seats)

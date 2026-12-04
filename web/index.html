@@ -30,58 +30,86 @@
 <main id="main">
 
   <!-- ------------------------------------------------------------- HOME -->
+  <!-- A sinistra chi sei, a destra dove giocare. Le note e i link che aggiunge
+       site/build.py finiscono sotto la frase del titolo, in fondo alla colonna. -->
   <section id="screenHome" class="screen home">
-    <div class="hero">
+    <div class="home-side">
+      <div class="hero">
       <h1 data-office-key="office.brand">DICHIARO</h1>
       <p class="tagline" data-office-key="office.tagline" data-i18n="home.tagline">Dichiara quante prese farai. Sbagliare costa.</p>
-    </div>
+      </div>
 
-    <div class="home-name">
-      <label for="playerName" data-i18n="home.name">Il tuo nome</label>
-      <input id="playerName" maxlength="16" placeholder="Luigi" autocomplete="nickname">
+      <!-- Il nome una volta sola, per tutte le strade; sotto, il titolo che mostri. -->
+      <div class="home-name">
+        <span class="avatar self" id="profileAvatar" aria-hidden="true">?</span>
+        <span class="profile-fields">
+          <label for="playerName" data-i18n="home.name">Il tuo nome</label>
+          <input id="playerName" maxlength="16" placeholder="Luigi" autocomplete="nickname">
+          <span class="profile-title" id="profileTitle" hidden></span>
+        </span>
+      </div>
     </div>
 
     <!-- Due strade, come nelle app di giochi di carte: da soli o con gli altri. -->
-    <div class="panels">
+    <div class="home-main">
       <div class="panel" id="soloPanel">
         <h2 data-i18n="home.solo">Da solo</h2>
         <!-- La campagna c'e' solo dove esiste il tavolo nella pagina (sito statico e app). -->
-        <div id="campaignPanel" hidden>
-          <button class="primary" id="btnCampaign" type="button" data-i18n="camp.title">Campagna</button>
-          <p class="camp-mini" id="campaignMini"></p>
+        <div class="camp-hero" id="campaignPanel" hidden>
+          <span class="camp-hero-copy">
+            <span class="eyebrow" data-i18n="camp.title">Campagna</span>
+            <span class="camp-hero-title" id="campaignNext"></span>
+            <span class="camp-hero-bar" aria-hidden="true"><span id="campaignBarHome"></span></span>
+            <span class="camp-mini" id="campaignMini"></span>
+          </span>
+          <button class="primary" id="btnCampaign" type="button">Continua</button>
         </div>
-        <button class="ghost wide" id="btnBots" type="button" data-i18n="home.bots">Partita contro i bot</button>
-        <p class="hint" id="botsHint" data-i18n="home.bots_hint" hidden>Scegli tu i bot e la durata. Si gioca anche senza rete.</p>
+        <button class="tile" id="btnBots" type="button">
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 4v4M9.5 13h.01M14.5 13h.01M10 16.5h4"/></svg>
+          </span>
+          <span class="tile-copy">
+            <span class="tile-title" data-i18n="home.bots">Partita contro i bot</span>
+            <span class="tile-sub" id="botsHint" data-i18n="home.bots_hint" hidden>Scegli tu i bot e la durata. Si gioca anche senza rete.</span>
+          </span>
+        </button>
       </div>
 
       <div class="panel" id="friendsPanel">
         <h2 data-i18n="home.friends">Con gli amici</h2>
-        <button class="primary" id="btnCreate" type="button" data-i18n="home.create">Crea un tavolo</button>
         <p class="hint" data-i18n="home.create_hint">Ricevi un codice di 4 lettere da passare agli altri. Puoi riempire i posti liberi con i bot.</p>
-        <label for="codeJoin" data-i18n="home.code">Hai un codice?</label>
-        <div class="join-row">
-          <input id="codeJoin" maxlength="4" placeholder="ABCD" class="code-input" autocapitalize="characters">
-          <button class="ghost" id="btnJoin" type="button" data-i18n="home.join">Entra</button>
+        <div class="friends-row">
+          <span class="tile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M17 15c2.5.3 4 2.2 4 5"/></svg>
+          </span>
+          <button class="primary" id="btnCreate" type="button" data-i18n="home.create">Crea un tavolo</button>
+          <div class="join-row">
+            <label for="codeJoin" data-i18n="home.code">Hai un codice?</label>
+            <input id="codeJoin" maxlength="4" placeholder="ABCD" class="code-input" autocapitalize="characters">
+            <button class="ghost" id="btnJoin" type="button" data-i18n="home.join">Entra</button>
+          </div>
         </div>
       </div>
+      <p class="status" id="homeStatus" hidden></p>
+      <p class="error" id="homeError" hidden></p>
     </div>
-    <p class="status" id="homeStatus" hidden></p>
-    <p class="error" id="homeError" hidden></p>
   </section>
 
   <!-- --------------------------------------------------------- CAMPAGNA -->
+  <!-- Un capitolo alla volta, come le stanze di un circolo: il sentiero delle
+       missioni, il premio in fondo e, sotto, i capitoli da scegliere. -->
   <section id="screenCampaign" class="screen campaign" hidden>
     <div class="camp-head">
-      <div>
-        <h2 id="campTitle" data-i18n="camp.title">Campagna</h2>
-        <p class="hint" id="campSummary"></p>
-      </div>
-      <div class="camp-actions">
-        <button class="ghost" id="btnCampHome" type="button" data-i18n="camp.home">Home</button>
-      </div>
+      <button class="ghost back-btn" id="btnCampHome" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <span data-i18n="camp.home">Home</span>
+      </button>
+      <h2 id="campTitle" data-i18n="camp.title">Campagna</h2>
+      <span class="camp-score" id="campSummary"></span>
     </div>
     <div class="camp-bar" aria-hidden="true"><span id="campBar"></span></div>
     <div class="camp-chapters" id="campChapters"></div>
+    <nav class="camp-tabs" id="campTabs" aria-label="Capitoli" data-i18n-attr="aria-label:camp.chapters"></nav>
     <div class="camp-rewards">
       <h3 data-i18n="camp.rewards">Premi</h3>
       <ul id="campRewards"></ul>
@@ -185,7 +213,7 @@
      il tavolo, escluderlo. Google Play lo chiede a ogni app con una chat. -->
 <div class="overlay" id="playerOverlay" hidden>
   <div class="dialog">
-    <h2 id="playerName"></h2>
+    <h2 id="playerDialogName"></h2>
     <p class="dialog-sub" id="playerSub"></p>
     <div class="player-actions">
       <button class="ghost" id="btnBlock" type="button"></button>
@@ -198,25 +226,31 @@
 
 <!-- Campagna: prima della missione, alla fine, e la scelta dei premi da mostrare. -->
 <div class="overlay" id="missionOverlay" hidden>
-  <div class="dialog wide-dialog scrollable">
-    <h2 id="missionTitle"></h2>
-    <p class="dialog-sub" id="missionStory"></p>
-    <p class="mission-meta" id="missionMeta"></p>
-    <h3 data-i18n="camp.goal">Obiettivo</h3>
-    <ul class="mission-goals" id="missionGoal"></ul>
-    <h3 data-i18n="camp.bonus">Stelle bonus</h3>
-    <ul class="mission-goals" id="missionStars"></ul>
-    <div class="end-actions">
-      <button class="primary" id="btnMissionStart" type="button" data-i18n="camp.start">Inizia</button>
-      <button class="ghost" id="btnMissionCancel" type="button" data-i18n="camp.cancel">Annulla</button>
+  <div class="dialog wide-dialog scrollable mission-sheet">
+    <div class="mission-side">
+      <span class="medal" id="missionNumber" aria-hidden="true"></span>
+      <span class="eyebrow" id="missionChapter"></span>
+      <p class="mission-meta" id="missionMeta"></p>
+    </div>
+    <div class="mission-main">
+      <h2 id="missionTitle"></h2>
+      <p class="dialog-sub" id="missionStory"></p>
+      <h3 data-i18n="camp.goal">Obiettivo</h3>
+      <ul class="mission-goals" id="missionGoal"></ul>
+      <h3 data-i18n="camp.bonus">Stelle bonus</h3>
+      <ul class="mission-goals" id="missionStars"></ul>
+      <div class="end-actions">
+        <button class="ghost" id="btnMissionCancel" type="button" data-i18n="camp.cancel">Annulla</button>
+        <button class="primary" id="btnMissionStart" type="button" data-i18n="camp.start">Inizia</button>
+      </div>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="campResultOverlay" hidden>
-  <div class="dialog wide-dialog scrollable">
+  <div class="dialog wide-dialog scrollable result-sheet">
     <h2 id="campResultTitle"></h2>
-    <p class="camp-result-stars" id="campResultStars"></p>
+    <p class="camp-result-stars" id="campResultStars" role="img"></p>
     <ul class="mission-goals" id="campResultGoals"></ul>
     <p class="dialog-sub" id="campResultScore"></p>
     <p class="winner" id="campResultUnlocked" hidden></p>
@@ -229,8 +263,20 @@
 </div>
 
 <div class="overlay" id="styleOverlay" hidden>
-  <div class="dialog wide-dialog scrollable">
+  <div class="dialog wide-dialog scrollable style-sheet">
     <h2 data-i18n="camp.style">Personalizza</h2>
+    <!-- Come ti vedono gli altri: il tavolo, le carte e la targhetta col titolo. -->
+    <div class="style-preview" id="stylePreview" aria-hidden="true">
+      <div class="preview-cards">
+        <div class="card" data-suit="S"><span class="corner"><span>A</span><span>♠&#xFE0E;</span></span><span class="pip-big">♠&#xFE0E;</span><span class="corner br"><span>A</span><span>♠&#xFE0E;</span></span></div>
+        <div class="card red" data-suit="D"><span class="corner"><span>Q</span><span>♦&#xFE0E;</span></span><span class="pip-big">♦&#xFE0E;</span><span class="corner br"><span>Q</span><span>♦&#xFE0E;</span></span></div>
+        <div class="card" data-suit="C"><span class="corner"><span>8</span><span>♣&#xFE0E;</span></span><span class="pip-big">♣&#xFE0E;</span><span class="corner br"><span>8</span><span>♣&#xFE0E;</span></span></div>
+      </div>
+      <div class="preview-plate">
+        <span class="avatar self" id="previewAvatar">?</span>
+        <span class="preview-copy"><b id="previewName"></b><span class="preview-title" id="previewTitle"></span></span>
+      </div>
+    </div>
     <p class="dialog-sub" data-i18n="camp.style_hint">Il titolo e il tavolo li vedono tutti ai tavoli che crei; lo stile delle carte solo tu.</p>
     <div class="style-group"><h3 data-i18n="camp.kind_title">Titolo</h3><div class="btn-row" id="styleTitle"></div></div>
     <div class="style-group"><h3 data-i18n="camp.kind_felt">Tavolo</h3><div class="btn-row" id="styleFelt"></div></div>

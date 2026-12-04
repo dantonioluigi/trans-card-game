@@ -1,8 +1,10 @@
 """Test d'integrazione sul server: lobby, WebSocket, bot, partita intera."""
 
+import asyncio
 import contextlib
 import json
 import signal
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,6 +14,7 @@ from starlette.websockets import WebSocketDisconnect
 from server import main as main_module
 from server import room as room_module
 from server.main import app, registry
+from trans.engine import Phase
 
 
 @pytest.fixture(autouse=True)
@@ -115,6 +118,66 @@ def test_health_and_index_are_served(client):
     # Le lingue stanno in un file a parte, che app.js si aspetta gia' caricato.
     assert client.get("/static/i18n.js").status_code == 200
     assert page.text.index("/static/i18n.js") < page.text.index("/static/app.js")
+
+
+def test_fonts_are_served_and_allowed_by_the_policy(client):
+    # style.css asks for fonts/ next to itself: with default-src 'none' the page
+    # also needs font-src, or every browser falls back to the system font.
+    page = client.get("/")
+    assert "font-src 'self'" in page.headers["content-security-policy"]
+    for name in ("bodoni-moda", "titillium-web-400", "titillium-web-600", "titillium-web-700"):
+        font = client.get(f"/static/fonts/{name}.woff2")
+        assert font.status_code == 200 and font.content[:4] == b"wOF2", name
+
+
+def test_a_trick_closed_by_a_person_stays_on_the_table_before_a_bot_leads(monkeypatch):
+    # When a bot closes a trick the room waits TRICK_PAUSE before the next card.
+    # When a person closed it, the bot that won it led again after BOT_PLAY_DELAY
+    # and the trick vanished before it could fly to whoever took it.
+    monkeypatch.setattr(room_module, "TRICK_PAUSE", 0.3)
+    monkeypatch.setattr(room_module, "BOT_PLAY_DELAY", 0.01)
+
+    async def scenario():
+        room = room_module.Room("ABCD")
+        host = room.join(None, "Luigi", socket=None)
+        guest = room.join(None, "Anna", socket=None)
+        room.start(host.id)
+        game = room.game
+        host_at = next(i for i, p in enumerate(game.players) if p.id == host.id)
+        guest_at = 1 - host_at
+        seats = {host_at: host, guest_at: guest}
+
+        def ready():
+            last = game.last_trick
+            return (game.phase is Phase.PLAYING and not game.current_trick and last is not None
+                    and last["winner"] == guest_at and last["plays"][-1]["player"] == host_at)
+
+        for _ in range(2000):
+            if ready():
+                break
+            assert not game.is_over, "no trick closed by the host and won by the guest"
+            if game.phase is Phase.ROUND_OVER:
+                game.advance_round()
+                continue
+            actor = game.current_actor()
+            if game.phase is Phase.BIDDING:
+                room.bid(seats[actor].id, game.legal_bids(actor)[0])
+            else:
+                room.play(seats[actor].id, game.legal_cards(actor)[0].code)
+        assert ready()
+
+        # The guest leaves: the computer plays for them, and must wait first.
+        start = time.monotonic()
+        room.leave(guest.id)
+        room.pump()
+        while not game.current_trick and time.monotonic() - start < 3:
+            await asyncio.sleep(0.01)
+        waited = time.monotonic() - start
+        room._pump_task.cancel()
+        assert len(game.current_trick) == 1, "the empty seat never led"
+        assert waited >= 0.3, f"after a trick closed by a person the bot led after {waited:.2f}s"
+
+    asyncio.run(scenario())
 
 
 def test_creating_a_room_returns_a_code_and_makes_you_host(client):

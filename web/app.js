@@ -7,6 +7,9 @@
   const SUITS = { H: "♥\uFE0E", D: "♦\uFE0E", C: "♣\uFE0E", S: "♠\uFE0E" };
   const RED = new Set(["H", "D"]);
   const TRICK_HOLD_MS = 1700;   // quanto resta visibile la presa appena chiusa
+  const COLLECT_MS = 420;       // l'ultimo tratto: la presa vola da chi l'ha vinta
+  const DEAL_MS = 1100;         // la distribuzione di una mano, ultima carta compresa
+  const REVEAL_MS = 750;        // al buio: le carte che si girano
   const RECONNECT_MAX = 8000;
 
   const $ = (id) => document.getElementById(id);
@@ -65,6 +68,13 @@
     view: "home",      // senza tavolo: la home o la campagna
     run: null,         // la missione in corso: { mission, result }
     offline: false,    // partita contro i bot nella pagina, senza rete
+    collectTimer: null,
+    trickShown: [],    // le carte gia' cadute sul panno: non ricadono a ogni ridisegno
+    dealtRound: null,  // il round di cui si e' gia' vista la distribuzione
+    dealAt: 0,
+    blindRound: null,  // il round giocato al buio, finche' le carte sono coperte
+    revealAt: 0,
+    campChapter: null, // il capitolo aperto nella campagna
   };
 
   // Le segnalazioni arrivano a chi sviluppa il gioco: e' il contatto dell'informativa.
@@ -136,12 +146,30 @@
     return `<span class="suit${RED.has(code) ? " red" : ""}">${symbol}</span>`;
   }
 
-  function backEl() {
+  function backEl(classes = "") {
     const el = document.createElement("div");
-    el.className = "card back";
+    el.className = "card back " + classes;
     el.setAttribute("role", "img");
     el.setAttribute("aria-label", t("card.back"));
     return el;
+  }
+
+  /* ---------------------------------------------------------- iniziali -- */
+
+  // Ogni giocatore ha un tondo con l'iniziale. Il colore viene dal nome, quindi
+  // e' sempre lo stesso per lo stesso nome; il tuo e' d'oro.
+  const AVATAR_TONES = 6;
+
+  function initialOf(name) {
+    const first = Array.from(String(name || "").trim())[0];
+    return first ? first.toLocaleUpperCase() : "?";
+  }
+
+  function avatarClass(name, self) {
+    if (self) return "avatar self";
+    let hash = 0;
+    for (const ch of String(name || "")) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    return "avatar av-" + (hash % AVATAR_TONES);
   }
 
   /* -------------------------------------------------------- trasporto -- */
@@ -346,6 +374,9 @@
     if (which !== "game") {
       setFelt(null);
       markTurn(false);
+      // La prossima partita parte con le carte distribuite, anche se ricomincia dal round 1.
+      app.dealtRound = null;
+      app.trickShown = [];
       // Fuori dal tavolo di gioco nessun pannello deve restare aperto: dopo
       // "Torna alla lobby" quello della fine partita copriva la lobby e non
       // lasciava toccare niente. In partita li decide renderGame.
@@ -367,6 +398,7 @@
 
   function renderLobby(state) {
     $("chipRoom").textContent = app.offline ? t("chip.offline") : t("chip.table", { room: state.room });
+    $("chipRoom").classList.remove("goal");
     $("chipRound").textContent = tr(state.mode_label);
     $("chipTrump").innerHTML = th("chip.trump", { suitHtml: suitHtml("H") });
     $("lobbyCode").textContent = state.room;
@@ -376,6 +408,11 @@
     state.seats.forEach((seat) => {
       const row = document.createElement("li");
       row.className = "seat-row";
+      const avatar = document.createElement("span");
+      avatar.className = avatarClass(seat.name, seat.id === state.you);
+      avatar.setAttribute("aria-hidden", "true");
+      avatar.textContent = initialOf(seat.name);
+      row.appendChild(avatar);
       const who = document.createElement("span");
       who.className = "who";
       who.textContent = seat.name;
@@ -465,6 +502,7 @@
       ? "🎯 " + L(mission.goal.text)
       : app.offline ? t("chip.offline") : t("chip.table", { room: state.room });
     $("chipRoom").title = mission ? L(mission.title) : "";
+    $("chipRoom").classList.toggle("goal", !!mission);
     setFelt(state.felt);
     $("chipRound").textContent = t("chip.round", {
       n: num(g.round.number), total: num(g.round.total), title: tr(g.round.title),
@@ -517,10 +555,12 @@
       const title = lookName("title", p.look && p.look.title);
       if (title) el.classList.add("look-" + p.look.title);
       el.innerHTML =
+        `<span class="${avatarClass(p.name, i === me)}" aria-hidden="true">${escapeHtml(initialOf(p.name))}</span>` +
+        `<div class="seat-body">` +
         `<div class="nm">${escapeHtml(p.name)} ${marks.join("")}</div>` +
         (title ? `<div class="seat-title">${escapeHtml(title)}</div>` : "") +
         `<div class="meta">${who}${p.cards_left ? th("seat.cards", { n: num(p.cards_left) }) : ""}</div>` +
-        bid;
+        `</div>` + bid;
       // Toccando una persona si apre il suo riquadro (anche da tastiera). I bot no.
       if (i !== me && !p.is_bot && p.id) {
         el.classList.add("tappable");
@@ -560,7 +600,10 @@
         app.heldSignature = signature;
         app.heldUntil = Date.now() + TRICK_HOLD_MS;
         clearTimeout(app.holdTimer);
+        clearTimeout(app.collectTimer);
         app.holdTimer = setTimeout(render, TRICK_HOLD_MS + 40);
+        // Un ridisegno anche poco prima della fine: le carte partono verso chi ha preso.
+        app.collectTimer = setTimeout(render, TRICK_HOLD_MS - COLLECT_MS);
       }
       if (Date.now() < app.heldUntil) {
         return { plays: g.last_trick.plays, winner: g.last_trick.winner };
@@ -580,15 +623,37 @@
     // vanno spinte verso l'esterno, se no si accavallano.
     const spread = total <= 4 ? 0.44 : 0.44 + (total - 4) * 0.055;
 
+    // Gli ultimi istanti di una presa chiusa: le carte volano al posto di chi l'ha
+    // vinta. Se intanto si ridisegna, l'animazione riparte da dove era arrivata.
+    const now = Date.now();
+    const collectFrom = app.heldUntil - COLLECT_MS;
+    const collecting = view.winner !== null && view.winner !== undefined && now >= collectFrom;
+    const target = collecting
+      ? seatPosition(((view.winner - anchor) % total + total) % total, total)
+      : null;
+
+    const shown = [];
     view.plays.forEach((play, n) => {
       const offset = ((play.player - anchor) % total + total) % total;
       const seat = seatPosition(offset, total);
-      const el = cardEl(play.card, play.player === view.winner ? "winning" : "");
-      el.style.left = (50 + (seat.x - 50) * spread) + "%";
-      el.style.top = (50 + (seat.y - 50) * spread) + "%";
+      // Solo l'ultima carta giocata cade sul panno: le altre ci sono gia'.
+      const key = play.player + ":" + play.card;
+      shown.push(key);
+      const motion = collecting ? "collect" : app.trickShown.includes(key) ? "still" : "";
+      const el = cardEl(play.card, (play.player === view.winner ? "winning " : "") + motion);
+      // Dal centro verso chi l'ha giocata; il CSS la stringe in verticale dove il
+      // panno e' basso (telefono in orizzontale).
+      el.style.setProperty("--dx", ((seat.x - 50) * spread).toFixed(2));
+      el.style.setProperty("--dy", ((seat.y - 50) * spread).toFixed(2));
       el.style.setProperty("--rot", ((n * 7) % 13 - 6) + "deg");
+      if (collecting) {
+        el.style.setProperty("--to-x", target.x + "%");
+        el.style.setProperty("--to-y", target.y + "%");
+        el.style.setProperty("--t0", -(now - collectFrom) + "ms");
+      }
       area.appendChild(el);
     });
+    app.trickShown = shown;
   }
 
   function renderCenter(g) {
@@ -609,8 +674,41 @@
     hand.innerHTML = "";
     const status = $("handStatus");
 
+    // A ogni round le carte arrivano dal mazzo; al buio, si girano quando tutti
+    // hanno dichiarato. I ridisegni intanto non le fanno ripartire: --t0 dice
+    // quanto dell'animazione e' gia' passato.
+    const now = Date.now();
+    const round = num(g.round.number);
+    if (app.dealtRound !== round) {
+      app.dealtRound = round;
+      app.dealAt = now;
+      app.blindRound = null;
+    }
+    if (g.hand_hidden) app.blindRound = round;
+    else if (app.blindRound === round) {
+      app.blindRound = null;
+      app.revealAt = now;
+    }
+    const motion = now - app.dealAt < DEAL_MS ? "deal" : now - app.revealAt < REVEAL_MS ? "reveal" : "";
+    const since = motion === "deal" ? now - app.dealAt : now - app.revealAt;
+    const count = g.hand_hidden ? g.round.cards : g.hand.length;
+    // Il ventaglio: le carte ai lati ruotano e scendono un poco.
+    const fan = (el, i) => {
+      const off = i - (count - 1) / 2;
+      const step = Math.min(4, 26 / Math.max(count, 1));
+      el.style.setProperty("--fan", (off * step).toFixed(2) + "deg");
+      el.style.setProperty("--arc", (off * off * 0.018).toFixed(3));
+      el.style.setProperty("--off", off.toFixed(1));
+      el.style.setProperty("--i", String(i));
+      if (motion) el.style.setProperty("--t0", -since + "ms");
+    };
+
     if (g.hand_hidden) {
-      for (let i = 0; i < g.round.cards; i++) hand.appendChild(backEl());
+      for (let i = 0; i < g.round.cards; i++) {
+        const back = backEl(motion === "deal" ? "deal" : "");
+        fan(back, i);
+        hand.appendChild(back);
+      }
       status.innerHTML = th("hand.blind");
       return;
     }
@@ -619,9 +717,10 @@
     const myTurn = g.phase === "playing" && legal.size > 0;
     let first = null;
     let restored = false;
-    g.hand.forEach((code) => {
+    g.hand.forEach((code, i) => {
       const playable = legal.has(code);
-      const el = cardEl(code, myTurn ? (playable ? "playable" : "blocked") : "");
+      const el = cardEl(code, (myTurn ? (playable ? "playable " : "blocked ") : "") + motion);
+      fan(el, i);
       if (myTurn && playable) {
         el.onclick = () => { app.handByKeyboard = false; send({ type: "play", card: code }); };
         // Da tastiera: Tab porta sulle carte giocabili, Invio o spazio le giocano.
@@ -913,7 +1012,7 @@
     if (!target) return;
     const state = app.state;
     const canExclude = !!(state && state.is_host && target.id !== state.you);
-    $("playerName").textContent = target.name;
+    $("playerDialogName").textContent = target.name;
     $("playerSub").textContent = t(canExclude ? "player.sub_host" : "player.sub");
     $("btnBlock").textContent = t(blocked.has(target.id) ? "player.unblock" : "player.block");
     $("btnExclude").hidden = !canExclude;
@@ -1150,15 +1249,42 @@
     return app.run && C ? C.MISSIONS.find((m) => m.id === app.run.mission) || null : null;
   }
 
+  /** La prossima missione: la prima aperta e non ancora vinta, se no la prima con stelle da prendere. */
+  function nextUp(C, progress) {
+    const open = C.MISSIONS.filter((m) => C.missionOpen(progress, m.id));
+    return open.find((m) => C.missionStars(progress, m.id) === 0)
+      || open.find((m) => C.missionStars(progress, m.id) < 3)
+      || null;
+  }
+
+  /** In home, chi sei: l'iniziale del nome e il titolo che mostri agli altri. */
+  function renderProfile() {
+    const name = $("playerName").value.trim() || app.name;
+    $("profileAvatar").textContent = initialOf(name);
+    const title = lookName("title", loadLook().title);
+    $("profileTitle").textContent = title;
+    $("profileTitle").hidden = !title;
+  }
+
   function renderHomeCampaign() {
     const C = camp();
+    renderProfile();
     $("campaignPanel").hidden = !campaignAvailable();
     if (!campaignAvailable()) return;
     const progress = loadProgress();
+    const stars = C.totalStars(progress);
+    const done = C.missionsDone(progress);
     $("campaignMini").textContent = t("camp.progress", {
-      done: num(C.missionsDone(progress)), total: num(C.MISSIONS.length),
-      stars: num(C.totalStars(progress)), max: num(C.STAR_TOTAL),
+      done: num(done), total: num(C.MISSIONS.length),
+      stars: num(stars), max: num(C.STAR_TOTAL),
     });
+    $("campaignBarHome").style.width = Math.round((100 * stars) / C.STAR_TOTAL) + "%";
+    // Dove eri rimasto: la missione da giocare adesso.
+    const next = nextUp(C, progress);
+    $("campaignNext").textContent = next
+      ? t("camp.mission_n", { n: C.MISSIONS.indexOf(next) + 1, title: L(next.title) })
+      : t("camp.all_done");
+    $("btnCampaign").textContent = t(done ? "camp.continue" : "camp.begin");
   }
 
   function showCampaign() {
@@ -1169,8 +1295,22 @@
 
   function showHomeView() {
     app.view = "home";
+    app.campChapter = null; // si torna nella campagna dal capitolo della prossima missione
     showScreen("home");
     renderHomeCampaign();
+  }
+
+  /** Il sentiero tratteggiato fra le tappe di un capitolo, in percentuale della sua scatola. */
+  function trailSvg(points) {
+    const stops = [...points, { x: 100, y: points[points.length - 1].y }];
+    let prev = { x: 0, y: points[0].y };
+    let d = `M 0 ${prev.y}`;
+    for (const p of stops) {
+      const mid = (prev.x + p.x) / 2;
+      d += ` C ${mid} ${prev.y} ${mid} ${p.y} ${p.x} ${p.y}`;
+      prev = p;
+    }
+    return `<svg class="camp-trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`;
   }
 
   function renderCampaign() {
@@ -1184,45 +1324,104 @@
     $("campBar").style.width = Math.round((100 * stars) / C.STAR_TOTAL) + "%";
     const chapterTitle = (id) => L((C.CHAPTERS.find((c) => c.id === id) || {}).title);
 
+    // Un capitolo alla volta: si apre su quello della prossima missione, poi resta
+    // quello scelto dalle schede dei capitoli.
+    const next = nextUp(C, progress);
+    if (!C.CHAPTERS.some((c) => c.id === app.campChapter)) {
+      app.campChapter = next ? next.chapter : C.CHAPTERS[C.CHAPTERS.length - 1].id;
+    }
+    $("screenCampaign").dataset.chapter = app.campChapter;
+
     const box = $("campChapters");
     box.innerHTML = "";
+    const tabs = $("campTabs");
+    tabs.innerHTML = "";
     C.CHAPTERS.forEach((chapter, ci) => {
       const open = C.chapterOpen(progress, chapter.id);
+      const current = chapter.id === app.campChapter;
       const section = document.createElement("section");
       section.className = "camp-chapter" + (open ? "" : " locked");
-      const head = document.createElement("h3");
-      head.textContent = t("camp.chapter", { n: ci + 1, title: L(chapter.title) });
-      section.appendChild(head);
+      section.hidden = !current;
+
+      const head = document.createElement("div");
+      head.className = "camp-chapter-head";
+      const eyebrow = document.createElement("span");
+      eyebrow.className = "eyebrow";
+      eyebrow.textContent = t("camp.chapter_of", { n: ci + 1, total: C.CHAPTERS.length });
+      head.appendChild(eyebrow);
+      const title = document.createElement("h3");
+      title.textContent = L(chapter.title);
+      head.appendChild(title);
       const story = document.createElement("p");
       story.className = "hint";
       story.textContent = open ? L(chapter.story) : t("camp.locked", { title: L(C.CHAPTERS[ci - 1].title) });
-      section.appendChild(story);
-      // Il premio si vede da subito: e' quello che fa venire voglia di arrivarci.
-      const prize = document.createElement("p");
-      prize.className = "camp-prize" + (C.chapterDone(progress, chapter.id) ? " got" : "");
-      prize.textContent = t("camp.chapter_reward", {
-        items: C.REWARDS.filter((r) => r.unlock.chapter === chapter.id).map((r) => lookName(r.kind, r.value)).join(", "),
-      });
-      section.appendChild(prize);
+      head.appendChild(story);
+      section.appendChild(head);
 
-      const list = document.createElement("div");
-      list.className = "camp-missions";
-      C.MISSIONS.filter((m) => m.chapter === chapter.id).forEach((m) => {
+      // Il sentiero: le missioni una in alto e una in basso, il premio in fondo.
+      const missions = C.MISSIONS.filter((m) => m.chapter === chapter.id);
+      const points = [];
+      for (let i = 0; i <= missions.length; i++) {
+        points.push({ x: ((i + 0.5) * 100) / (missions.length + 1), y: i % 2 ? 62 : 30 });
+      }
+      const path = document.createElement("div");
+      path.className = "camp-path";
+      path.innerHTML = trailSvg(points);
+
+      missions.forEach((m, i) => {
         const got = C.missionStars(progress, m.id);
+        const number = C.MISSIONS.indexOf(m) + 1;
+        const state = !open ? "locked" : got ? "done" : m === next ? "now" : "open";
         const card = document.createElement("button");
         card.type = "button";
-        card.className = "camp-mission" + (open ? "" : " locked") + (got ? " started" : "");
+        card.className = "camp-mission " + state;
         card.disabled = !open;
+        card.style.left = points[i].x + "%";
+        card.style.top = points[i].y + "%";
+        card.title = L(m.goal.text);
+        card.setAttribute("aria-label", [
+          t("camp.mission_n", { n: number, title: L(m.title) }), L(m.goal.text), t("camp.stars_label", { n: got }),
+        ].join(" · "));
+        const under = state === "now"
+          ? escapeHtml(t("camp.play")) + " ›"
+          : state === "locked" ? "" : "★".repeat(got) + "☆".repeat(3 - got);
         card.innerHTML =
-          `<span class="m-title">${escapeHtml(L(m.title))}</span>` +
-          `<span class="m-goal">${escapeHtml(L(m.goal.text))}</span>` +
-          `<span class="m-stars" aria-label="${escapeHtml(t("camp.stars_label", { n: got }))}">` +
-          `${"★".repeat(got)}${"☆".repeat(3 - got)}</span>`;
+          `<span class="m-disc">${number}</span>` +
+          `<span class="m-stars">${under}</span>` +
+          `<span class="m-title">${escapeHtml(L(m.title))}</span>`;
         card.onclick = () => openMission(m.id);
-        list.appendChild(card);
+        path.appendChild(card);
       });
-      section.appendChild(list);
+
+      // Il premio si vede da subito: e' quello che fa venire voglia di arrivarci.
+      const won = C.REWARDS.filter((r) => r.unlock.chapter === chapter.id);
+      const items = won.map((r) => lookName(r.kind, r.value));
+      const felt = won.find((r) => r.kind === "felt");
+      const prize = document.createElement("div");
+      prize.className = "camp-prize" + (C.chapterDone(progress, chapter.id) ? " got" : "");
+      prize.style.left = points[missions.length].x + "%";
+      prize.style.top = points[missions.length].y + "%";
+      prize.title = t("camp.chapter_reward", { items: items.join(", ") });
+      prize.innerHTML =
+        `<span class="prize-art"${felt ? ` data-felt="${escapeHtml(felt.value)}"` : ""}><span></span></span>` +
+        `<span class="eyebrow">${escapeHtml(t("camp.prize"))}</span>` +
+        `<span class="prize-name">${items.map(escapeHtml).join("<br>")}</span>`;
+      path.appendChild(prize);
+      section.appendChild(path);
       box.appendChild(section);
+
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = (current ? "active" : "") + (open ? "" : " locked");
+      // Il numero sparisce sul telefono in orizzontale: li' le schede stanno nella
+      // riga del titolo e lo spazio e' poco.
+      tab.innerHTML = `<span class="tab-n">${ci + 1} · </span>${escapeHtml(L(chapter.title))}`;
+      tab.setAttribute("aria-pressed", String(current));
+      tab.onclick = () => {
+        app.campChapter = chapter.id;
+        renderCampaign();
+      };
+      tabs.appendChild(tab);
     });
 
     const rewards = $("campRewards");
@@ -1231,6 +1430,10 @@
       const got = C.rewardUnlocked(progress, reward);
       const li = document.createElement("li");
       li.className = got ? "got" : "";
+      // Per l'anteprima accanto al nome: il panno, la carta o il nastrino del titolo.
+      li.dataset.kind = reward.kind;
+      li.dataset.value = reward.value;
+      if (reward.kind === "felt") li.dataset.felt = reward.value;
       const need = reward.unlock.chapter
         ? t("camp.need_chapter", { title: chapterTitle(reward.unlock.chapter) })
         : t("camp.need_stars", { n: reward.unlock.stars });
@@ -1290,6 +1493,9 @@
     pendingMission = id;
     const saved = progress.missions[id];
     const rounds = mission.schedule ? mission.schedule.length : mission.mode === "long" ? 20 : 10;
+    const chapter = C.CHAPTERS.findIndex((c) => c.id === mission.chapter);
+    $("missionNumber").textContent = String(C.MISSIONS.indexOf(mission) + 1);
+    $("missionChapter").textContent = t("camp.chapter", { n: chapter + 1, title: L(C.CHAPTERS[chapter].title) });
     $("missionTitle").textContent = L(mission.title);
     $("missionStory").textContent = L(mission.story);
     $("missionMeta").textContent =
@@ -1335,6 +1541,7 @@
     const evaluation = { goal: msg.goal === true, stars: Array.isArray(msg.stars) ? msg.stars.map((s) => s === true) : [] };
     const { progress, unlocked } = C.recordResult(loadProgress(), msg.mission, evaluation, Number(msg.score));
     saveProgress(progress);
+    app.campChapter = null; // tornando alla campagna, il capitolo della prossima missione
     app.run.result = { ...msg, ...evaluation, unlocked };
     fillMissionResult();
     if (app.state) render();
@@ -1345,8 +1552,13 @@
     const result = app.run && app.run.result;
     if (!mission || !result) return;
     $("campResultTitle").textContent = t(result.goal ? "camp.won" : "camp.lost");
+    $("campResultTitle").classList.toggle("won", !!result.goal);
+    // Tre stelle: quelle prese si accendono una dopo l'altra.
     const got = [result.goal, ...result.stars].filter(Boolean).length;
-    $("campResultStars").textContent = "★".repeat(got) + "☆".repeat(3 - got);
+    $("campResultStars").innerHTML = [1, 2, 3].map((n) =>
+      `<svg class="${n <= got ? "lit " : ""}s${n}" viewBox="0 0 24 24" aria-hidden="true">` +
+      '<path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>').join("");
+    $("campResultStars").setAttribute("aria-label", t("camp.stars_label", { n: got }));
     fillGoals($("campResultGoals"), [
       [mission.goal.text, result.goal],
       ...mission.stars.map((star, i) => [star.text, !!result.stars[i]]),
@@ -1419,18 +1631,33 @@
       for (const value of [null, ...can[kind]]) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "ghost" + ((look[kind] || null) === value ? " active" : "");
+        const chosen = (look[kind] || null) === value;
+        btn.className = "ghost" + (chosen ? " active" : "");
         btn.textContent = value ? lookName(kind, value) : t(kind === "title" ? "camp.none" : "camp.classic");
+        btn.setAttribute("aria-pressed", String(chosen));
+        // Il campione disegnato nel pulsante: il panno o la carta di quello stile.
+        if (value) btn.dataset.value = value;
+        if (kind === "felt" && value) btn.dataset.felt = value;
         btn.onclick = () => {
           const next = { ...loadLook() };
           if (value) next[kind] = value;
           else delete next[kind];
           saveLook(next);
           fillStyle();
+          renderProfile();
         };
         box.appendChild(btn);
       }
     }
+
+    // L'anteprima: il tuo tavolo, le tue carte e la targhetta che vedono gli altri.
+    const preview = $("stylePreview");
+    if (look.felt) preview.dataset.felt = look.felt;
+    else delete preview.dataset.felt;
+    const name = $("playerName").value.trim() || app.name || t("camp.you");
+    $("previewAvatar").textContent = initialOf(name);
+    $("previewName").textContent = name;
+    $("previewTitle").textContent = lookName("title", look.title);
   }
 
   /* -------------------------------------------------------------- init -- */
@@ -1438,6 +1665,7 @@
   function wire() {
     applyMode();
     $("playerName").value = app.name;
+    $("playerName").addEventListener("input", renderProfile);
     const hash = location.hash.replace("#", "").toUpperCase();
     if (hash) $("codeJoin").value = hash;
 

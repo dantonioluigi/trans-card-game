@@ -165,3 +165,35 @@ def test_la_campagna_viaggia_con_sito_e_app():
         assert re.search(r'from "\./campaign\.js\?v=[0-9a-f]+"', net)
         index = (dist / "index.html").read_text(encoding="utf-8")
         assert 'id="campaignPanel"' in index and 'id="screenCampaign"' in index
+
+
+def test_i_caratteri_viaggiano_con_sito_e_app():
+    # Bodoni Moda e Titillium Web stanno in web/fonts: niente Google Fonts, che
+    # vedrebbe l'indirizzo di chi gioca. La CSP li accetta solo dal sito stesso e
+    # la licenza OFL chiede che il suo testo viaggi con i caratteri.
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    fonts = re.findall(r'url\("(fonts/[a-z0-9-]+\.woff2)"\)', css)
+    assert len(fonts) == 4, fonts
+    assert len(re.findall(r"url\(", css)) == len(fonts), "solo i caratteri, e solo da fonts/"
+    page = (ROOT / "site" / "licenze.html").read_text(encoding="utf-8")
+    for name in ("Bodoni Moda Project Authors", "Accademia di Belle Arti di Urbino",
+                 "SIL OPEN FONT LICENSE Version 1.1"):
+        assert name in page, name
+    for args in ((), ("--app",)):
+        dist = build(*args)
+        for font in fonts:
+            assert (dist / font).read_bytes()[:4] == b"wOF2", font
+        index = (dist / "index.html").read_text(encoding="utf-8")
+        assert "font-src 'self'" in index
+        for text in (index, (dist / "style.css").read_text(encoding="utf-8")):
+            assert "googleapis" not in text and "gstatic" not in text
+
+
+def test_gli_id_della_pagina_sono_unici():
+    # Con due elementi con lo stesso id getElementById trova solo il primo: il
+    # titolo della scheda di un giocatore restava vuoto perche' prima, nella
+    # pagina, c'era il campo del nome in home con lo stesso id.
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    ids = re.findall(r'\sid="([^"]+)"', html)
+    assert len(ids) > 100
+    assert not sorted({i for i in ids if ids.count(i) > 1})

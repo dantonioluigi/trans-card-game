@@ -238,7 +238,7 @@ const annaId = annaSession.playerId;
 const more = created.find((s) => s.className === "kick more");
 check(more && typeof more.onclick === "function", "in lobby accanto a un'altra persona manca il pulsante ⋯");
 more.onclick();
-check(prop("playerOverlay", "hidden") === false && prop("playerName", "textContent") === "Anna",
+check(prop("playerOverlay", "hidden") === false && prop("playerDialogName", "textContent") === "Anna",
       "il pulsante ⋯ non apre il riquadro di Anna");
 click("btnClosePlayer");
 check(prop("playerOverlay", "hidden") === true, "«Chiudi» non chiude il riquadro del giocatore");
