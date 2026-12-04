@@ -50,6 +50,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          # Le librerie di Gradle restano in cache fra un'esecuzione e l'altra:
+          # Maven Central a volte risponde 429 (troppe richieste) ai runner
+          # condivisi e la build falliva. La cache si salva solo se il job riesce;
+          # i tag usano quella di main. Il progetto android/ nasce durante la
+          # build, quindi la chiave viene dai file che lo generano.
+          cache: gradle
+          cache-dependency-path: |
+            app/package-lock.json
+            app/build.sh
 
       - name: versione
         id: version
