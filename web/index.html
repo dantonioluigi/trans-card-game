@@ -52,27 +52,36 @@
 
     <!-- Due strade, come nelle app di giochi di carte: da soli o con gli altri. -->
     <div class="home-main">
+      <!-- La partita classica e la campagna pesano uguale: due riquadri gemelli,
+           la partita prima perche' e' il cuore del gioco. -->
       <div class="panel" id="soloPanel">
         <h2 data-i18n="home.solo">Da solo</h2>
-        <!-- La campagna c'e' solo dove esiste il tavolo nella pagina (sito statico e app). -->
-        <div class="camp-hero" id="campaignPanel" hidden>
-          <span class="camp-hero-copy">
-            <span class="eyebrow" data-i18n="camp.title">Campagna</span>
-            <span class="camp-hero-title" id="campaignNext"></span>
-            <span class="camp-hero-bar" aria-hidden="true"><span id="campaignBarHome"></span></span>
-            <span class="camp-mini" id="campaignMini"></span>
-          </span>
-          <button class="primary" id="btnCampaign" type="button">Continua</button>
+        <div class="solo-modes">
+          <button class="tile" id="btnBots" type="button">
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 4v4M9.5 13h.01M14.5 13h.01M10 16.5h4"/></svg>
+            </span>
+            <span class="tile-copy">
+              <span class="tile-title" data-i18n="home.bots">Partita contro i bot</span>
+              <span class="tile-sub" data-i18n="home.bots_sub">10 o 20 round, da 2 a 7 giocatori</span>
+              <span class="tile-sub" id="botsHint" data-i18n="home.bots_hint" hidden>Si gioca anche senza rete.</span>
+            </span>
+          </button>
+          <!-- La campagna c'e' solo dove esiste il tavolo nella pagina (sito statico e app). -->
+          <div class="solo-cell" id="campaignPanel" hidden>
+            <button class="tile" id="btnCampaign" type="button">
+              <span class="tile-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/></svg>
+              </span>
+              <span class="tile-copy">
+                <span class="tile-title" data-i18n="camp.title">Campagna</span>
+                <span class="tile-sub" id="campaignNext"></span>
+                <span class="tile-progress" aria-hidden="true"><span id="campaignBarHome"></span></span>
+                <span class="tile-sub" id="campaignMini"></span>
+              </span>
+            </button>
+          </div>
         </div>
-        <button class="tile" id="btnBots" type="button">
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 4v4M9.5 13h.01M14.5 13h.01M10 16.5h4"/></svg>
-          </span>
-          <span class="tile-copy">
-            <span class="tile-title" data-i18n="home.bots">Partita contro i bot</span>
-            <span class="tile-sub" id="botsHint" data-i18n="home.bots_hint" hidden>Scegli tu i bot e la durata. Si gioca anche senza rete.</span>
-          </span>
-        </button>
       </div>
 
       <div class="panel" id="friendsPanel">
@@ -117,34 +126,44 @@
   </section>
 
   <!-- ------------------------------------------------------------ LOBBY -->
+  <!-- I posti a sinistra, i comandi a destra: aggiungere un bot riempie un posto
+       gia' disegnato e non sposta niente, quindi i pulsanti restano sotto il dito
+       e "Inizia la partita" resta sempre a vista. -->
   <section id="screenLobby" class="screen lobby" hidden>
-    <div class="panel wide">
+    <div class="panel wide lobby-panel">
       <h2><span data-i18n="lobby.table">Tavolo</span> <span class="code-badge" id="lobbyCode">----</span></h2>
       <p class="hint" id="lobbyShare"><span data-i18n="lobby.share">Condividi il codice, oppure</span> <button class="linklike" id="btnCopyLink" type="button" data-i18n="lobby.copy">copia il link d'invito</button>.</p>
 
-      <ul class="seats" id="seatList"></ul>
-
-      <div class="lobby-controls">
-        <div class="control-group" id="botControls">
-          <span class="label" data-i18n="lobby.add_bot">Aggiungi bot</span>
-          <div class="btn-row">
-            <button class="ghost" data-level="facile" type="button" data-i18n="level.facile">facile</button>
-            <button class="ghost" data-level="normale" type="button" data-i18n="level.normale">normale</button>
-            <button class="ghost" data-level="esperto" type="button" data-i18n="level.esperto">esperto</button>
-          </div>
+      <div class="lobby-body">
+        <div class="lobby-seats">
+          <span class="label" id="seatCount"></span>
+          <ul class="seats" id="seatList"></ul>
         </div>
 
-        <div class="control-group" id="modeControls">
-          <span class="label" data-i18n="lobby.length">Durata</span>
-          <div class="btn-row">
-            <button class="ghost mode" data-mode="fast" type="button" data-i18n="mode.fast">Veloce · 10 round</button>
-            <button class="ghost mode" data-mode="long" type="button" data-i18n="mode.long">Lunga · 20 round</button>
+        <div class="lobby-side">
+          <div class="control-group" id="botControls">
+            <span class="label" data-i18n="lobby.add_bot">Aggiungi bot</span>
+            <div class="btn-row">
+              <button class="ghost add" data-level="facile" type="button" data-i18n="level.facile">facile</button>
+              <button class="ghost add" data-level="normale" type="button" data-i18n="level.normale">normale</button>
+              <button class="ghost add" data-level="esperto" type="button" data-i18n="level.esperto">esperto</button>
+            </div>
+          </div>
+
+          <div class="control-group" id="modeControls">
+            <span class="label" data-i18n="lobby.length">Durata</span>
+            <div class="btn-row">
+              <button class="ghost mode" data-mode="fast" type="button" data-i18n="mode.fast">Veloce · 10 round</button>
+              <button class="ghost mode" data-mode="long" type="button" data-i18n="mode.long">Lunga · 20 round</button>
+            </div>
+          </div>
+
+          <div class="lobby-go">
+            <button class="primary big" id="btnStart" type="button" data-i18n="lobby.start">Inizia la partita</button>
+            <p class="hint" id="lobbyHint"></p>
           </div>
         </div>
       </div>
-
-      <button class="primary big" id="btnStart" type="button" data-i18n="lobby.start">Inizia la partita</button>
-      <p class="hint" id="lobbyHint"></p>
     </div>
   </section>
 

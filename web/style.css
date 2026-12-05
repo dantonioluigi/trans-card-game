@@ -322,21 +322,17 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   margin: 0 0 .6rem; font-family: var(--font); font-size: .72rem; font-weight: 600;
   letter-spacing: .2em; text-transform: uppercase; color: var(--ink-dim);
 }
-#soloPanel { border-color: rgba(166, 141, 78, .55); }
-
-/* La campagna in grande: dove eri rimasto, quante stelle, e via. */
-.camp-hero {
-  display: flex; align-items: flex-end; gap: 1rem;
-  padding: .9rem 1rem; border-radius: 18px; border: 1px solid var(--gold-dim);
-  background: radial-gradient(90% 120% at 80% 0%, #2a7a57 0%, #17503a 45%, #0e2f23 100%);
-  box-shadow: inset 0 0 0 4px rgba(11, 51, 36, .6), inset 0 0 0 5px rgba(227, 195, 119, .25), 0 14px 30px rgba(0, 0, 0, .45);
+/* Partita contro i bot e campagna: due riquadri gemelli, stessa misura e
+   stesso peso. Se la campagna non c'e', la partita prende tutta la riga. */
+.solo-modes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .7rem; }
+.solo-modes .tile { margin: 0; }
+.solo-cell .tile { height: 100%; }
+#campaignMini { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-progress {
+  display: block; height: 4px; margin: .3rem 0 .15rem; border-radius: 999px;
+  background: rgba(0, 0, 0, .35); overflow: hidden;
 }
-.camp-hero-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
-.camp-hero-title { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; line-height: 1.15; }
-.camp-hero-bar { display: block; height: 6px; margin-top: .4rem; border-radius: 999px; background: rgba(0, 0, 0, .35); overflow: hidden; }
-.camp-hero-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c4912b, #f2d67a); }
-.camp-mini { color: var(--ink-soft); font-size: .82rem; margin: .2rem 0 0; }
-#btnCampaign { width: auto; flex: none; margin: 0 0 4px; padding: .6rem 1.4rem; }
+.tile-progress span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c4912b, #f2d67a); }
 
 /* Con gli amici: crea un tavolo, oppure entra con un codice. */
 .friends-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .7rem; }
@@ -349,9 +345,17 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 
 /* --------------------------------------------------------------- lobby -- */
 
+/* I posti a sinistra, i comandi a destra. I posti liberi restano disegnati,
+   quindi un bot in piu' riempie un posto gia' al suo posto: pulsanti e
+   "Inizia la partita" non si spostano mai e restano sotto il dito. */
 .panel.wide { width: min(640px, 94vw); margin: auto; }
 .lobby { display: flex; align-items: center; justify-content: center; padding: 1.5rem 1rem; overflow-y: auto; }
 .lobby h2 { font-size: 1.6rem; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.lobby .lobby-panel { width: min(820px, 94vw); margin: clamp(0px, 6vh, 3rem) auto auto; }
+.lobby-body {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
+  gap: 1rem 1.4rem; align-items: start; margin-top: 1rem;
+}
 
 .code-badge {
   font-family: var(--font-display); font-weight: 700; letter-spacing: .25em;
@@ -360,34 +364,51 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
 }
 
-.seats { list-style: none; margin: 1rem 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.lobby-seats .label,
+.control-group .label { display: block; font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: .4rem; }
+
+.seats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .seat-row {
-  display: flex; align-items: center; gap: .7rem;
-  padding: .45rem .8rem .45rem .45rem; border-radius: 14px;
+  display: flex; align-items: center; gap: .6rem; min-width: 0; height: 52px;
+  padding: .3rem .3rem .3rem .45rem; border-radius: 14px;
   background: rgba(5, 16, 12, .6); border: 1px solid rgba(227, 195, 119, .18);
 }
-.seat-row .avatar { width: 30px; height: 30px; font-size: .9rem; }
-.seat-row .who { font-weight: 600; }
+.seat-row .avatar { width: 30px; height: 30px; font-size: .9rem; flex: none; }
+.seat-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.seat-row .who { font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-tags { display: flex; gap: .25rem; min-width: 0; overflow: hidden; }
+.seat-tags:empty { display: none; }
 .seat-row .tag {
-  font-size: .7rem; color: var(--ink-dim); border: 1px solid var(--panel-line-hi);
-  padding: .1rem .5rem; border-radius: 999px;
+  flex: none; white-space: nowrap; line-height: 1.45;
+  font-size: .66rem; color: var(--ink-dim); border: 1px solid var(--panel-line-hi);
+  padding: 0 .45rem; border-radius: 999px;
 }
 .seat-row .tag.host { color: var(--gold); border-color: var(--gold-dim); }
 .seat-row .tag.off { color: var(--bad); border-color: var(--bad); }
-.seat-row .tag.title-tag { color: var(--gold); border-color: var(--gold-dim); }
+/* Il titolo e' l'ultima etichetta e l'unica che si accorcia. */
+.seat-row .tag.title-tag {
+  color: var(--gold); border-color: var(--gold-dim);
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
 .seat-row .kick {
-  margin-left: auto; min-width: 36px; min-height: 36px;
+  flex: none; margin-left: auto; min-width: 36px; min-height: 36px;
   background: none; border: none; color: var(--ink-dim); font-size: 1.1rem;
 }
 .seat-row .kick + .kick { margin-left: 0; }
 .seat-row .kick:hover { color: var(--bad); }
 .seat-row .kick.more:hover { color: var(--gold); }
+/* Un posto libero: tratteggiato, senza niente da premere. */
+.seat-row.empty { background: none; border-style: dashed; border-color: rgba(227, 195, 119, .24); color: var(--ink-dim); }
+.seat-row.empty .avatar { background: none; border: 1px dashed rgba(227, 195, 119, .32); box-shadow: none; }
+.seat-row.empty .who { font-weight: 400; font-size: .85rem; }
 
-.lobby-controls { display: flex; gap: 1.2rem; flex-wrap: wrap; margin-top: 1rem; }
-.control-group { flex: 1 1 220px; }
-.control-group .label { display: block; font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: .4rem; }
+.lobby-side { display: flex; flex-direction: column; gap: 1rem; }
 .btn-row { display: flex; gap: .4rem; flex-wrap: wrap; }
 .btn-row .ghost { flex: 1; padding: .5rem .6rem; font-size: .85rem; }
+/* Il "+" davanti al livello: ogni tocco aggiunge un bot di quel livello. */
+.btn-row .ghost.add::before { content: "+" / ""; margin-right: .2rem; font-weight: 700; }
+.lobby-go .primary { margin-top: 0; }
+.lobby-go .hint { margin-top: .5rem; }
 
 /* ---------------------------------------------------------------- game -- */
 
@@ -1170,6 +1191,17 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .camp-mission .m-title { font-size: .7rem; }
   .camp-head h2 { font-size: 1.2rem; }
   .back-btn span { display: none; }
+  .lobby-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 420px) {
+  .solo-modes { grid-auto-flow: row; grid-auto-rows: 1fr; }
+  .seat-row { gap: .45rem; padding-right: .1rem; }
+  .seat-row .kick { min-width: 32px; }
+}
+
+@media (max-width: 340px) {
+  .seats { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ------------------------------------------------ telefono in orizzontale --
@@ -1255,7 +1287,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 
   /* La home intera, i due gruppi compresi, deve stare in 320px d'altezza. */
   .home {
-    grid-template-columns: minmax(170px, 230px) minmax(0, 470px);
+    grid-template-columns: minmax(150px, 200px) minmax(0, 470px);
     gap: .5rem 1rem; padding: .35rem 1rem; align-content: center; align-content: safe center;
   }
   .home-side { gap: .4rem; }
@@ -1271,11 +1303,8 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .home .panel { padding: .45rem .6rem; border-radius: 14px; }
   .home .panel h2 { font-size: .58rem; margin-bottom: .3rem; }
   .panel .hint { display: none; }
-  .camp-hero { gap: .6rem; padding: .45rem .6rem; border-radius: 12px; }
-  .camp-hero-title { font-size: 1rem; }
-  .camp-hero-bar { height: 4px; margin-top: .25rem; }
-  .camp-mini { font-size: .68rem; margin-top: .1rem; }
-  #btnCampaign { min-height: 34px; padding: .35rem 1rem; font-size: .85rem; margin-bottom: 4px; }
+  .solo-modes { gap: .4rem; }
+  .tile-progress { height: 3px; margin: .2rem 0 .1rem; }
   .tile { min-height: 40px; margin-top: .4rem; padding: .3rem .6rem .3rem .35rem; gap: .5rem; border-radius: 12px; }
   .tile-icon { width: 30px; height: 30px; border-radius: 9px; }
   .tile-icon svg { width: 18px; height: 18px; }
@@ -1288,14 +1317,31 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .join-row input { width: 5.6em; min-height: 34px; padding: .2rem .4rem; font-size: .9rem; }
   .join-row .ghost { min-height: 34px; padding: .3rem .7rem; font-size: .85rem; }
 
-  .lobby { padding: .5rem; }
-  .lobby h2 { font-size: 1.15rem; }
-  .seats { margin: .4rem 0; gap: .3rem; }
-  .seat-row { padding: .2rem .6rem .2rem .25rem; }
+  .lobby { padding: .35rem .6rem; }
+  /* Il riquadro prende tutta l'altezza: "Inizia la partita" sta in basso a
+     destra, sotto il pollice, e non dipende da quanti posti sono pieni. */
+  .lobby .lobby-panel {
+    width: min(900px, 100%); margin: 0 auto; align-self: stretch;
+    display: flex; flex-direction: column; padding: .5rem .7rem .6rem; border-radius: 14px;
+  }
+  .lobby-body { flex: 1; min-height: 0; }
+  .lobby-side { align-self: stretch; }
+  .lobby-go { margin-top: auto; }
+  .lobby h2 { font-size: 1.05rem; margin-bottom: 0; }
+  .lobby-body { grid-template-columns: minmax(0, 1fr) minmax(200px, 250px); gap: .4rem .8rem; margin-top: .35rem; }
+  .lobby-seats .label, .control-group .label { font-size: .58rem; margin-bottom: .2rem; }
+  .seats { gap: .3rem; }
+  .seat-row { height: 38px; padding: .1rem .2rem .1rem .3rem; gap: .4rem; border-radius: 10px; }
   .seat-row .avatar { width: 24px; height: 24px; font-size: .75rem; }
-  .seat-row .kick { min-height: 28px; }
-  .lobby-controls { margin-top: .5rem; gap: .8rem; }
+  .seat-text { gap: .05rem; }
+  .seat-row .who { font-size: .82rem; }
+  .seat-row .tag { font-size: .58rem; padding: 0 .35rem; }
+  .seat-row.empty .who { font-size: .72rem; }
+  .seat-row .kick { min-width: 32px; min-height: 32px; }
+  .lobby-side { gap: .45rem; }
   .btn-row .ghost { min-height: 32px; padding: .3rem .5rem; }
+  .lobby-side .btn-row .ghost { min-height: 34px; padding: .25rem .4rem; font-size: .78rem; }
+  .lobby-go .primary { min-height: 40px; padding: .45rem .9rem; font-size: .95rem; }
 
   /* Le schede dei capitoli salgono nella riga del titolo: sotto il sentiero, in
      320px d'altezza, finirebbero fuori dallo schermo. */
@@ -1463,11 +1509,9 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 }
 [data-mode="office"] .chip.goal { background: var(--accent-soft); color: var(--ink); box-shadow: none; }
 [data-mode="office"] .panel,
-[data-mode="office"] #soloPanel,
 [data-mode="office"] .dialog,
 [data-mode="office"] .home-name,
 [data-mode="office"] .tile,
-[data-mode="office"] .camp-hero,
 [data-mode="office"] .seat-row,
 [data-mode="office"] .camp-rewards li,
 [data-mode="office"] .camp-tabs,
@@ -1475,7 +1519,8 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   background: var(--panel); border-color: var(--panel-line); box-shadow: var(--shadow);
 }
 [data-mode="office"] .tile-icon { background: var(--accent-soft); border-color: var(--panel-line); }
-[data-mode="office"] .camp-hero-bar span,
+[data-mode="office"] .seat-row.empty { background: none; box-shadow: none; }
+[data-mode="office"] .tile-progress span,
 [data-mode="office"] .camp-bar span { background: var(--gold); }
 
 /* Iniziali piatte, come i contatti di una chat di lavoro. */

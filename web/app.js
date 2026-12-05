@@ -413,18 +413,26 @@
       avatar.setAttribute("aria-hidden", "true");
       avatar.textContent = initialOf(seat.name);
       row.appendChild(avatar);
+      // Nome sopra ed etichette sotto: la scheda resta stretta e i posti
+      // stanno in due colonne.
+      const text = document.createElement("span");
+      text.className = "seat-text";
       const who = document.createElement("span");
       who.className = "who";
       who.textContent = seat.name;
-      row.appendChild(who);
-
+      text.appendChild(who);
+      const tags = document.createElement("span");
+      tags.className = "seat-tags";
+      if (seat.is_bot) tags.appendChild(tag(t("tag.bot", { level: levelLabel(seat.bot_level) })));
+      if (seat.is_host) tags.appendChild(tag("host", "host"));
+      if (seat.id === state.you) tags.appendChild(tag(t("tag.you")));
+      if (!seat.is_bot && !seat.connected) tags.appendChild(tag("offline", "off"));
       // Il titolo vinto nella campagna, se lo mostra: solo id noti, testo nostro.
+      // Va per ultimo perche' e' l'unico che si accorcia se non c'e' posto.
       const title = lookName("title", seat.look && seat.look.title);
-      if (title) row.appendChild(tag(title, "title-tag"));
-      if (seat.is_bot) row.appendChild(tag(t("tag.bot", { level: levelLabel(seat.bot_level) })));
-      if (seat.is_host) row.appendChild(tag("host", "host"));
-      if (seat.id === state.you) row.appendChild(tag(t("tag.you")));
-      if (!seat.is_bot && !seat.connected) row.appendChild(tag("offline", "off"));
+      if (title) tags.appendChild(tag(title, "title-tag"));
+      text.appendChild(tags);
+      row.appendChild(text);
 
       if (state.is_host && seat.is_bot) {
         const kick = document.createElement("button");
@@ -449,7 +457,26 @@
       list.appendChild(row);
     });
 
+    // I posti liberi restano disegnati: si vede quanti ne mancano, e un bot in
+    // piu' riempie un posto gia' al suo posto invece di allungare la lista.
     const free = state.max_players - state.seats.length;
+    for (let i = 0; i < free; i++) {
+      const row = document.createElement("li");
+      row.className = "seat-row empty";
+      const avatar = document.createElement("span");
+      avatar.className = "avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      row.appendChild(avatar);
+      const who = document.createElement("span");
+      who.className = "who";
+      who.textContent = t("seat.free");
+      row.appendChild(who);
+      list.appendChild(row);
+    }
+    $("seatCount").textContent = t("lobby.players", {
+      n: num(state.seats.length), max: num(state.max_players),
+    });
+
     document.querySelectorAll("#botControls .ghost").forEach((b) => {
       b.disabled = !state.is_host || free <= 0;
     });
@@ -1284,7 +1311,6 @@
     $("campaignNext").textContent = next
       ? t("camp.mission_n", { n: C.MISSIONS.indexOf(next) + 1, title: L(next.title) })
       : t("camp.all_done");
-    $("btnCampaign").textContent = t(done ? "camp.continue" : "camp.begin");
   }
 
   function showCampaign() {

@@ -167,6 +167,18 @@ def test_la_campagna_viaggia_con_sito_e_app():
         assert 'id="campaignPanel"' in index and 'id="screenCampaign"' in index
 
 
+def test_partita_classica_e_campagna_pesano_uguale():
+    # Il cuore del gioco e' la partita da 10 o 20 round: in home la campagna non
+    # sta in vetrina, e' un riquadro gemello di "Partita contro i bot", che viene
+    # prima.
+    index = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    solo = index[index.index('class="solo-modes"'):index.index('id="friendsPanel"')]
+    bots = solo.index('<button class="tile" id="btnBots"')
+    campaign = solo.index('<button class="tile" id="btnCampaign"')
+    assert bots < campaign
+    assert "camp-hero" not in index
+
+
 def test_i_caratteri_viaggiano_con_sito_e_app():
     # Bodoni Moda e Titillium Web stanno in web/fonts: niente Google Fonts, che
     # vedrebbe l'indirizzo di chi gioca. La CSP li accetta solo dal sito stesso e

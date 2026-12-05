@@ -290,8 +290,8 @@ def transform_index(html: str, version: str) -> str:
     )
 
     swap(
-        "      <ul class=\"seats\" id=\"seatList\"></ul>\n",
-        LOBBY_NOTE + "\n      <ul class=\"seats\" id=\"seatList\"></ul>\n",
+        "      <div class=\"lobby-body\">\n",
+        LOBBY_NOTE + "\n      <div class=\"lobby-body\">\n",
     )
     return html
 

@@ -562,8 +562,24 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   check(localStore.get("trans.pid") === pidBefore && historyCalls.length === 0,
         "la partita offline ha salvato un tavolo a cui tornare");
 
-  // Bot e partita si scelgono dalla lobby come sempre; in alto niente codice del tavolo.
+  // La lobby disegna tutti i posti, anche quelli liberi: un bot in piu' riempie
+  // un posto che c'era gia', cosi' la griglia non si allunga e non spinge i
+  // pulsanti fuori dallo schermo. In alto il conto dei giocatori.
+  check(await until(() => prop("seatCount", "textContent") === "Giocatori 1/7"),
+        `conto dei giocatori nella lobby: ${prop("seatCount", "textContent")}`);
+  const before = created.length;
   offlineLink.send({ type: "add_bot", level: "facile" });
+  check(await until(() => prop("seatCount", "textContent") === "Giocatori 2/7"),
+        `dopo un bot il conto dice: ${prop("seatCount", "textContent")}`);
+  const rows = created.slice(before).filter((s) => /^seat-row\b/.test(String(s.className || "")));
+  const empty = rows.filter((s) => s.className === "seat-row empty");
+  const renders = rows.length / 7;
+  check(rows.length > 0 && Number.isInteger(renders), `ogni lobby deve disegnare 7 posti, non ${rows.length}`);
+  check(empty.length === renders * 5, `con 2 giocatori i posti liberi disegnati sono ${empty.length / renders}, non 5`);
+  const free = created.slice(before).filter((s) => s.className === "who" && s.textContent === "Posto libero");
+  check(free.length === empty.length, "i posti liberi non dicono «Posto libero»");
+
+  // Bot e partita si scelgono dalla lobby come sempre; in alto niente codice del tavolo.
   offlineLink.send({ type: "start" });
   check(await until(() => prop("screenGame", "hidden") === false), "la partita offline non parte");
   check(prop("chipRoom", "textContent") === "Contro i bot", `in alto: ${prop("chipRoom", "textContent")}`);
