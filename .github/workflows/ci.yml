@@ -95,6 +95,9 @@ jobs:
       - name: la campagna ha missioni coerenti, giudica bene gli obiettivi e ogni missione arriva in fondo
         run: node site/tests/campaign.mjs
 
+      - name: la partita speciale (carte speciali, modificatori, compiti, mani da un seme) e i bot che la giocano
+        run: node site/tests/specials.mjs
+
       - name: il sito statico si assembla
         run: python site/build.py
 

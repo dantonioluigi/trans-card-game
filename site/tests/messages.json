@@ -35,6 +35,12 @@
   ]
  },
  {
+  "text": "Anna ha dichiarato.",
+  "src": [
+   "site/js/engine.js"
+  ]
+ },
+ {
   "text": "Anna prende il posto di Anna.",
   "src": [
    "server/room.py",
@@ -53,6 +59,12 @@
   "src": [
    "site/js/engine.js",
    "trans/engine.py"
+  ]
+ },
+ {
+  "text": "Dichiarazioni chiuse: restano coperte fino a fine round.",
+  "src": [
+   "site/js/engine.js"
   ]
  },
  {
@@ -121,6 +133,12 @@
   "src": [
    "server/room.py",
    "site/js/room.js"
+  ]
+ },
+ {
+  "text": "il Matto vale come Jolly o come Fuga: scegli tu",
+  "src": [
+   "site/js/engine.js"
   ]
  },
  {

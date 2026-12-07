@@ -3,14 +3,24 @@
  * Stessi tre livelli e stesse euristiche della versione Python: la
  * dichiarazione si stima con playout Monte Carlo sulle mani possibili, il
  * gioco decide se conviene prendere e con quale carta.
+ *
+ * In piu' del Python sanno giocare la Partita speciale: le carte che restano
+ * da vedere vengono dal mazzo della partita (game.deck), le speciali si
+ * giocano sempre e il Matto vale come Jolly quando il bot vuole la presa,
+ * come Fuga quando non la vuole.
  */
 
 import {
   Phase,
   RoundKind,
-  fullDeck,
+  Special,
+  isSpecial,
+  leadOf,
+  legalFrom,
+  playKey,
   shuffle,
   rankOf,
+  specialOf,
   suitOf,
   trickKey,
 } from "./engine.js";
@@ -23,10 +33,10 @@ const SAMPLES = { facile: 0, normale: 40, esperto: 140 };
 
 function bestInTrick(trick, trump) {
   if (!trick.length) return null;
-  const lead = suitOf(trick[0].card);
+  const lead = leadOf(trick);
   let best = trick[0];
   for (const play of trick.slice(1)) {
-    if (trickKey(play.card, lead, trump) > trickKey(best.card, lead, trump)) best = play;
+    if (playKey(play, lead, trump) > playKey(best, lead, trump)) best = play;
   }
   return best;
 }
@@ -35,8 +45,15 @@ function bestInTrick(trick, trump) {
 function currentlyWins(card, trick, trump) {
   const best = bestInTrick(trick, trump);
   if (!best) return true; // apre lui la presa
-  const lead = suitOf(trick[0].card);
-  return trickKey(card, lead, trump) > trickKey(best.card, lead, trump);
+  // Se finora sul tavolo ci sono solo speciali, il seme lo decide questa carta.
+  const lead = leadOf([...trick, { card }]);
+  return trickKey(card, lead, trump) > playKey(best, lead, trump);
+}
+
+/** Il Matto come lo giocherebbe il bot: Jolly se vuole la presa, Fuga se no. */
+function asPlayed(card, want) {
+  if (specialOf(card) !== Special.MATTO) return card;
+  return want ? "*J" + card.slice(2) + "m" : "*F" + card.slice(2) + "m";
 }
 
 function strength(card, lead, trump) {
@@ -68,9 +85,8 @@ function greedyPlayout(hands, leader, trump) {
     for (let step = 0; step < n; step++) {
       const p = (leader + step) % n;
       const hand = remaining[p];
-      const lead = trick.length ? suitOf(trick[0].card) : null;
-      let legal = lead ? hand.filter((c) => suitOf(c) === lead) : [...hand];
-      if (!legal.length) legal = [...hand];
+      const lead = leadOf(trick);
+      const legal = legalFrom(hand, lead);
       const winners = legal.filter((c) => currentlyWins(c, trick, trump));
       const card = minBy(winners.length ? winners : legal, (c) => strength(c, lead, trump));
       hand.splice(hand.indexOf(card), 1);
@@ -88,10 +104,12 @@ export function estimateTricks(hand, nPlayers, trump, unseen, samples, random = 
   const cardsEach = hand.length;
   if (unseen.length < cardsEach * (nPlayers - 1)) return hand.length / Math.max(nPlayers, 1);
 
+  // Nei playout il Matto conta come Jolly: chi lo ha puo' sempre prendere.
+  const mine = hand.map((c) => asPlayed(c, true));
   let total = 0;
   for (let s = 0; s < samples; s++) {
-    const pool = shuffle(unseen, random);
-    const hands = [[...hand]];
+    const pool = shuffle(unseen, random).map((c) => asPlayed(c, true));
+    const hands = [mine];
     for (let i = 0; i < nPlayers - 1; i++) {
       hands.push(pool.slice(i * cardsEach, (i + 1) * cardsEach));
     }
@@ -132,7 +150,7 @@ export function chooseBid(game, playerIndex, random = Math.random) {
   }
 
   const inHand = new Set(player.hand);
-  const unseen = fullDeck().filter((c) => !inHand.has(c));
+  const unseen = game.deck.filter((c) => !inHand.has(c));
   const expected = estimateTricks(player.hand, game.n, game.trump, unseen, SAMPLES[level], random);
   return nearestLegal(game, playerIndex, expected);
 }
@@ -175,25 +193,31 @@ function unseenCards(game, playerIndex) {
     ...game.playedCards,
     ...game.currentTrick.map((p) => p.card),
   ]);
-  return fullDeck().filter((c) => !known.has(c));
+  return game.deck.filter((c) => !known.has(c));
 }
 
 /** La carta batte tutto quello che gli avversari possono ancora avere? */
 function isSafe(card, game, playerIndex, level) {
   const trump = game.trump;
+  card = asPlayed(card, true);
+  if (specialOf(card) === Special.JOLLY) return true; // un Jolly giocato dopo non lo batte
   if (level !== "esperto") {
     return rankOf(card) >= 12 || (trump !== null && suitOf(card) === trump);
   }
   const lead = game.leadSuit || suitOf(card);
   const threshold = trickKey(card, lead, trump);
-  return !unseenCards(game, playerIndex).some((other) => trickKey(other, lead, trump) > threshold);
+  // Un Jolly o un Matto ancora in giro batte qualunque carta normale.
+  return !unseenCards(game, playerIndex).some((other) => trickKey(asPlayed(other, true), lead, trump) > threshold);
 }
 
 function leadCard(game, playerIndex, legal, want, level) {
   const trump = game.trump;
   if (want) {
     if (level === "esperto") {
+      // Il Jolly e' sicuro sempre: meglio tenerlo e uscire con una carta normale.
       const sure = legal.filter((c) => isSafe(c, game, playerIndex, level));
+      const natural = sure.filter((c) => !isSpecial(c));
+      if (natural.length) return maxBy(natural, (c) => strength(c, suitOf(c), trump));
       if (sure.length) return maxBy(sure, (c) => strength(c, suitOf(c), trump));
     }
     const side = legal.filter((c) => !trump || suitOf(c) !== trump);
@@ -202,25 +226,46 @@ function leadCard(game, playerIndex, legal, want, level) {
     }
     return maxBy(legal, (c) => strength(c, suitOf(c), trump));
   }
-  // Uscire perdendo: seme lungo e carta bassa, evitando la briscola.
-  const side = legal.filter((c) => !trump || suitOf(c) !== trump);
-  const pool = side.length ? side : legal;
+  // Uscire perdendo: carta bassa, evitando briscola e Jolly (la Fuga e'
+  // l'uscita perfetta: non prende mai).
+  const noJolly = legal.filter((c) => specialOf(c) !== Special.JOLLY);
+  const options = noJolly.length ? noJolly : legal;
+  const side = options.filter((c) => !trump || suitOf(c) !== trump);
+  const pool = side.length ? side : options;
   return minBy(pool, (c) => rankOf(c) * 1000 + strength(c, suitOf(c), trump));
 }
 
-export function chooseCard(game, playerIndex, random = Math.random) {
+/** La mossa del bot: la carta e, se e' il Matto, come la gioca. */
+export function chooseMove(game, playerIndex, random = Math.random) {
   const legal = game.legalCards(playerIndex);
   if (!legal.length) throw new Error("nessuna carta giocabile");
-  if (legal.length === 1) return legal[0];
-
   const player = game.players[playerIndex];
   const level = LEVELS.includes(player.botLevel) ? player.botLevel : "normale";
-  if (level === "facile") return legal[Math.floor(random() * legal.length)];
+  if (legal.length === 1 && specialOf(legal[0]) !== Special.MATTO) return { card: legal[0], as: null };
+  if (level === "facile") {
+    const card = legal[Math.floor(random() * legal.length)];
+    if (specialOf(card) !== Special.MATTO) return { card, as: null };
+    return { card, as: random() < 0.5 ? Special.JOLLY : Special.FUGA };
+  }
 
+  // Il Matto entra nei conti come il Jolly o la Fuga che diventerebbe.
+  const want = wantsTrick(game, playerIndex);
+  const view = legal.map((c) => asPlayed(c, want));
+  const picked = pickCard(game, playerIndex, view, want, level);
+  const card = legal[view.indexOf(picked)];
+  return { card, as: specialOf(card) === Special.MATTO ? (want ? Special.JOLLY : Special.FUGA) : null };
+}
+
+/** Solo la carta: per chi non gioca la Partita speciale. */
+export function chooseCard(game, playerIndex, random = Math.random) {
+  return chooseMove(game, playerIndex, random).card;
+}
+
+function pickCard(game, playerIndex, legal, want, level) {
+  if (legal.length === 1) return legal[0];
   const trump = game.trump;
   const trick = game.currentTrick;
   const lead = game.leadSuit;
-  const want = wantsTrick(game, playerIndex);
   const lastToPlay = trick.length === game.n - 1;
 
   if (!trick.length) return leadCard(game, playerIndex, legal, want, level);
@@ -229,7 +274,11 @@ export function chooseCard(game, playerIndex, random = Math.random) {
   const losers = legal.filter((c) => !winners.includes(c));
 
   if (want) {
-    if (!winners.length) return minBy(legal, (c) => strength(c, lead, trump));
+    if (!winners.length) {
+      // Questa e' persa: via la carta normale piu' bassa, le speciali servono dopo.
+      const natural = legal.filter((c) => !isSpecial(c));
+      return minBy(natural.length ? natural : legal, (c) => strength(c, lead, trump));
+    }
     if (lastToPlay) return minBy(winners, (c) => strength(c, lead, trump));
     // Restano giocatori dopo di noi: serve una carta che regga davvero.
     const safe = winners.filter((c) => isSafe(c, game, playerIndex, level));
@@ -250,9 +299,9 @@ export function act(game, playerIndex, random = Math.random) {
     return { action: "bid", value: bid };
   }
   if (game.phase === Phase.PLAYING) {
-    const card = chooseCard(game, playerIndex, random);
-    game.playCard(player.id, card);
-    return { action: "play", card };
+    const { card, as } = chooseMove(game, playerIndex, random);
+    game.playCard(player.id, card, as);
+    return as ? { action: "play", card, as } : { action: "play", card };
   }
   throw new Error(`il bot non puo' agire in fase ${game.phase}`);
 }

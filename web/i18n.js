@@ -352,7 +352,9 @@
     ["{name} rientra al tavolo.", "{name} is back at the table."],
     ["{name} prende il posto di {was}.", "{name} takes over {was}'s seat."],
     ["{name} dichiara {value}.", "{name} declares {value}."],
+    ["{name} ha dichiarato.", "{name} has declared."],
     ["Dichiarazioni chiuse: {total} prese dichiarate su {cards}.", "Declarations closed: {total} tricks declared out of {cards}."],
+    ["Dichiarazioni chiuse: restano coperte fino a fine round.", "Declarations closed: they stay hidden until the end of the round."],
     ["{name} gioca {card}.", "{name} plays {card}."],
     ["Presa a {name}.", "Trick to {name}."],
     ["Fine round {n}: {summary}.", "End of round {n}: {summary}."],
@@ -370,6 +372,7 @@
     ["non e' il tuo turno", "it's not your turn"],
     ["non hai {card} in mano", "you don't have {card} in your hand"],
     ["devi rispondere a {suit}", "you must follow {suit}"],
+    ["il Matto vale come Jolly o come Fuga: scegli tu", "the Fool counts as a Joker or an Escape: you choose"],
     ["carta non giocabile", "that card can't be played"],
     ["il round non e' finito", "the round isn't over"],
 
