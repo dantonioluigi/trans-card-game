@@ -50,6 +50,8 @@
     "home.bots": [null, "Game against the bots"],
     "home.bots_sub": [null, "10 or 20 rounds, 2 to 7 players"],
     "home.bots_hint": [null, "Works offline too."],
+    "home.special": [null, "Special game"],
+    "home.special_sub": [null, "Joker, Escape, Fool and the odd modifier"],
     "home.join": [null, "Join"],
     "home.p2p_note": [null, "No-server version: games go straight from browser to browser."],
     "home.looking": ["Cerco il tavolo {room}…", "Looking for table {room}…"],
@@ -150,6 +152,14 @@
     /* le carte lette ad alta voce dai lettori di schermo */
     "card.name": ["{rank} di {suit}", "{rank} of {suit}"],
     "card.back": ["Carta coperta", "Face-down card"],
+    "card.special": ["{name}: {desc}", "{name}: {desc}"],
+    "card.special_as": ["{name}, giocato come {as}", "{name}, played as {as}"],
+    "card.jolly": ["Jolly", "Joker"],
+    "card.jolly_desc": ["prende la presa", "takes the trick"],
+    "card.fuga": ["Fuga", "Escape"],
+    "card.fuga_desc": ["non prende mai", "never takes the trick"],
+    "card.matto": ["Matto", "Fool"],
+    "card.matto_desc": ["vale come Jolly o come Fuga, scegli tu", "counts as a Joker or an Escape, your choice"],
     "rank.jack": ["Fante", "Jack"],
     "rank.queen": ["Donna", "Queen"],
     "rank.king": ["Re", "King"],
@@ -180,6 +190,38 @@
     "lobby.players": ["Giocatori {n}/{max}", "Players {n}/{max}"],
     "lobby.length": [null, "Length"],
     "lobby.start": [null, "Start the game"],
+    "lobby.special": [null, "Cards and modifiers"],
+    "lobby.special_change": [null, "Change"],
+    "lobby.special_summary": ["{cards} · {mods}", "{cards} · {mods}"],
+    "lobby.special_no_cards": ["Nessuna carta speciale", "No special cards"],
+    "lobby.special_mods": ["{n} modificatori", "{n} modifiers"],
+    "lobby.special_mods_one": ["1 modificatore", "1 modifier"],
+    "lobby.special_no_mods": ["nessun modificatore", "no modifiers"],
+
+    /* Partita speciale: il riquadro delle scelte, i modificatori e il Matto */
+    "special.title": [null, "Special game"],
+    "special.cards": [null, "Special cards"],
+    "special.cards_hint": [null, "One of each, shuffled into the deck. They can always be played, even when you should follow suit."],
+    "special.mods": [null, "Modifiers"],
+    "special.mods_hint": [null, "About one round in three has one, never two together."],
+    "special.done": [null, "Done"],
+    "mod.chip": ["✦ {name}", "✦ {name}"],
+    "mod.trump": ["Briscola diversa", "Different trumps"],
+    "mod.trump_desc": ["la briscola del round è picche, quadri o fiori", "the round's trump is spades, diamonds or clubs"],
+    "mod.trump_round": ["questo round la briscola è {suitHtml}", "this round, trumps are {suitHtml}"],
+    // La riga sopra la mano mentre si dichiara, sul telefono: nome e regola.
+    "mod.hint": ["✦ <b>{name}</b>: {ruleHtml}.", "✦ <b>{name}</b>: {ruleHtml}."],
+    "mod.double": ["Doppia posta", "Double stakes"],
+    "mod.double_desc": ["chi centra la dichiarazione prende il doppio", "hitting your bid scores double"],
+    "mod.no_hook": ["Senza impiccato", "Free last bid"],
+    "mod.no_hook_desc": ["chi chiude il giro dichiara quello che vuole", "the last to bid can say any number"],
+    "mod.first_last": ["Prima e ultima presa", "First and last trick"],
+    "mod.first_last_desc": ["+5 l'una a chi le prende, se centra la dichiarazione", "+5 each to whoever takes them, if they hit their bid"],
+    "mod.hidden_bids": ["Dichiarazioni coperte", "Hidden bids"],
+    "mod.hidden_bids_desc": ["quelle degli altri si scoprono a fine round", "the others' bids are revealed at the end of the round"],
+    "matto.title": [null, "Play the Fool as…"],
+    "matto.jolly": [null, "Joker · takes"],
+    "matto.fuga": [null, "Escape · loses"],
     "lobby.host_note": [null, "The table lives in this tab: if you close it, the game ends for everyone."],
     "lobby.wait_host": ["Aspetta che l'host faccia partire la partita.", "Wait for the host to start the game."],
     "lobby.need": [
@@ -205,6 +247,7 @@
     "chip.offline": ["Contro i bot", "Against the bots"],
     "chip.trump": ["Briscola {suitHtml}", "Trump {suitHtml}"],
     "chip.no_trump": ["Senza briscola", "No trump"],
+    "chip.special": ["Partita speciale", "Special game"],
     "chip.round": ["Round {n}/{total} · {title}", "Round {n}/{total} · {title}"],
     "tag.bot": ["bot · {level}", "bot · {level}"],
     "tag.you": ["tu", "you"],
@@ -250,6 +293,11 @@
       "{cards} carte coperte. Dichiarate finora: {declared}.",
       "{cards} face-down cards. Declared so far: {declared}.",
     ],
+    "bid.ctx_hidden": [
+      "Round da {cards} carte. Le dichiarazioni degli altri sono coperte.",
+      "{cards}-card round. The others' bids are hidden.",
+    ],
+    "bid.hidden_title": ["Ha dichiarato: si scopre a fine round", "Has declared: revealed at the end of the round"],
     "bid.missing_one": [" Dopo di te manca 1 giocatore.", " 1 more player to declare after you."],
     "bid.missing": [" Dopo di te mancano {n} giocatori.", " {n} more players to declare after you."],
     "bid.banned": [
@@ -273,6 +321,12 @@
       "Se nessuno tocca niente, il round successivo parte da solo.",
       "If nobody touches anything, the next round starts by itself.",
     ],
+    "res.title_mod": ["Round {n} — {title} · {mod}", "Round {n} — {title} · {mod}"],
+    "res.first_last": [
+      "★ punti della prima e ultima presa, solo a chi ha centrato.",
+      "★ points for the first and last trick, only for those who hit their bid.",
+    ],
+    "res.double": ["Doppia posta: chi ha centrato ha preso il doppio.", "Double stakes: whoever hit their bid scored double."],
     "tbl.player": ["Giocatore", "Player"],
     "tbl.declared": ["Dichiarate", "Declared"],
     "tbl.tricks": ["Prese", "Tricks"],
@@ -335,7 +389,25 @@
 
       <p><b>Fast game:</b> 10 rounds (7→1 plus the three special ones).<br>
          <b>Long game:</b> 20 rounds (the fast one, then the climb back 1→7 and the three special ones again).</p>
-      <p>The player with the most points at the end wins.</p>`,
+      <p>The player with the most points at the end wins.</p>
+
+      <h3>Special game</h3>
+      <p>You play against the bots, with the usual rules plus whatever you choose in the lobby.</p>
+      <p><b>Special cards</b>, one of each, shuffled into the deck. They can always be played, even
+      when you should follow suit: the suit to follow is set by the first normal card.</p>
+      <ul>
+        <li><b>Joker ★</b> — takes the trick. If two come out, the first one wins.</li>
+        <li><b>Escape ○</b> — never takes the trick. A trick made only of Escapes goes to whoever led it.</li>
+        <li><b>Fool ◐</b> — when you play it, you choose: it counts as a Joker or as an Escape.</li>
+      </ul>
+      <p><b>Modifiers</b>: about one round in three has one, never two together. You see it at the top and in the middle of the table.</p>
+      <ul>
+        <li><b>Different trumps</b> — for that round, trumps are spades, diamonds or clubs.</li>
+        <li><b>Double stakes</b> — whoever hits their bid scores double.</li>
+        <li><b>Free last bid</b> — the last to bid can say any number.</li>
+        <li><b>First and last trick</b> — worth 5 extra points each, but only for whoever hits their bid.</li>
+        <li><b>Hidden bids</b> — the others' bids are revealed at the end of the round, and the last to bid can say any number.</li>
+      </ul>`,
     ],
   };
 
@@ -381,6 +453,7 @@
     ["la partita non e' iniziata", "the game hasn't started"],
     ["partita gia' iniziata e non ci sono posti liberi da prendere", "the game has already started and there are no free seats to take"],
     ["partita gia' iniziata", "the game has already started"],
+    ["a questo tavolo si gioca la partita classica", "this table plays the classic game"],
     ["tavolo pieno (max {n} giocatori)", "table full (max {n} players)"],
     ["livello sconosciuto: {level}", "unknown level: {level}"],
     ["giocatore non trovato", "player not found"],

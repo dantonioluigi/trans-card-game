@@ -13,6 +13,7 @@
 import { Game, MAX_PLAYERS, MIN_PLAYERS, MODE_LABELS, Phase } from "./engine.js";
 import * as bots from "./bots.js";
 import { cleanLook } from "./looks.js";
+import { cleanChoice, defaultChoice, specialOptions } from "./special.js";
 
 export const BOT_BID_DELAY = 550;
 export const BOT_PLAY_DELAY = 750;
@@ -98,6 +99,10 @@ export class Table {
     this.mode = "fast";
     // Solo la campagna le usa (es. uno schedule fatto a mano): vanno a new Game.
     this.gameOptions = {};
+    // La Partita speciale: carte e modificatori scelti nella lobby. La apre solo
+    // il tavolo nella pagina (localTable); online resta null e la partita e'
+    // quella classica, identica al server Python.
+    this.special = null;
     this.hostId = null;
     this.chat = [];
     this.banned = new Set(); // id di chi l'host ha escluso: non rientra
@@ -309,6 +314,14 @@ export class Table {
     this.mode = mode;
   }
 
+  /** Carte speciali e modificatori della Partita speciale, scelti dall'host in lobby. */
+  setSpecial(requester, choice) {
+    this._requireHost(requester);
+    if (!this.special) throw new TableError("a questo tavolo si gioca la partita classica");
+    if (this.started) throw new TableError("partita gia' iniziata");
+    this.special = cleanChoice(choice);
+  }
+
   /* --------------------------------------------------------------- partita */
 
   start(requester) {
@@ -317,9 +330,11 @@ export class Table {
     if (this.seats.length < MIN_PLAYERS) {
       throw new TableError(`servono almeno ${MIN_PLAYERS} giocatori (aggiungi un bot)`);
     }
+    // Nella Partita speciale i modificatori si estraggono a ogni partita, anche alla rivincita.
+    const special = this.special ? specialOptions(this.mode, this.special) : {};
     this.game = new Game(
       this.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, botLevel: s.botLevel })),
-      { mode: this.mode, ...this.gameOptions }
+      { mode: this.mode, ...this.gameOptions, ...special }
     );
   }
 
@@ -349,8 +364,9 @@ export class Table {
     this._requireGame().placeBid(playerId, Number(value));
   }
 
-  play(playerId, card) {
-    this._requireGame().playCard(playerId, card);
+  /** as: solo per il Matto della Partita speciale, "J" o "F". */
+  play(playerId, card, as = null) {
+    this._requireGame().playCard(playerId, card, as);
   }
 
   nextRound(playerId) {
@@ -388,6 +404,8 @@ export class Table {
       // Il tavolo e' di chi lo crea: si vede col colore che ha scelto lui.
       felt: (this.seatById(this.hostId)?.look || {}).felt || null,
     };
+    // Solo nella Partita speciale: lo stato delle partite normali resta quello del server Python.
+    if (this.special) base.special = { cards: [...this.special.cards], modifiers: [...this.special.modifiers] };
 
     if (!this.game) {
       base.screen = "lobby";
@@ -550,9 +568,11 @@ function applyClientMessage(table, session, msg) {
     case "bid":
       return table.bid(session.playerId, msg.value ?? 0);
     case "play":
-      return table.play(session.playerId, msg.card || "");
+      return table.play(session.playerId, msg.card || "", msg.as ?? null);
     case "next_round":
       return table.nextRound(session.playerId);
+    case "set_special":
+      return table.setSpecial(session.playerId, msg);
     case "rematch":
       return table.rematch(session.playerId);
     case "new_game":
@@ -631,14 +651,17 @@ export function handleClientMessage(table, session, msg, deliver) {
 
 /**
  * Un tavolo senza rete: lo ospita la pagina stessa e ci gioca chi la sta
- * usando, con i bot. Serve alla modalita' offline e alla campagna: stesso Table,
- * stessi messaggi dei trasporti di rete, ma niente broker e niente WebRTC.
+ * usando, con i bot. Serve alla modalita' offline, alla Partita speciale e alla
+ * campagna: stesso Table, stessi messaggi dei trasporti di rete, ma niente
+ * broker e niente WebRTC.
  *
  * Dopo close() non arriva piu' niente: il Table continua ad avere timer dei bot
  * in giro, e un loro messaggio tardivo riaprirebbe la schermata appena lasciata.
  */
 export function localTable(handlers) {
   let table = new Table(newRoomCode());
+  // "Partita speciale": true per le scelte di partenza, o quelle ricordate dal client.
+  if (handlers.special) table.special = handlers.special === true ? defaultChoice() : cleanChoice(handlers.special);
   const session = {
     playerId: null,
     sink: (msg) => {
@@ -653,6 +676,10 @@ export function localTable(handlers) {
   }, 0);
 
   return {
+    /** Per i test: il tavolo vero, come in campaignTable. */
+    get table() {
+      return table;
+    },
     send(message) {
       if (table) handleClientMessage(table, session, message, session.sink);
     },

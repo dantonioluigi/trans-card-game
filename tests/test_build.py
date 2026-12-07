@@ -84,6 +84,18 @@ def test_l_app_android_sceglie_colore_di_sfondo_e_icone_delle_barre():
     assert config["backgroundColor"] == "#0b1512"
 
 
+def test_l_app_android_e_a_tutto_schermo_col_testo_al_100():
+    # In orizzontale l'altezza e' poca: le barre di sistema si nascondono (tornano
+    # per un attimo scorrendo dal bordo) e il testo resta al 100% anche col
+    # carattere di sistema ingrandito, se no le scritte crescono e i riquadri no.
+    config = json.loads((ROOT / "app" / "capacitor.config.json").read_text(encoding="utf-8"))
+    assert config["plugins"]["SystemBars"]["hidden"] is True
+    script = (ROOT / "app" / "build.sh").read_text(encoding="utf-8")
+    assert "setTextZoom(100)" in script
+    assert "BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE" in script
+    assert "onWindowFocusChanged" in script
+
+
 def test_la_licenza_di_peerjs_viaggia_con_la_libreria():
     # PeerJS e' MIT e il file minimizzato non ha l'intestazione: l'avviso va distribuito.
     for args in ((), ("--app",)):
@@ -165,6 +177,19 @@ def test_la_campagna_viaggia_con_sito_e_app():
         assert re.search(r'from "\./campaign\.js\?v=[0-9a-f]+"', net)
         index = (dist / "index.html").read_text(encoding="utf-8")
         assert 'id="campaignPanel"' in index and 'id="screenCampaign"' in index
+
+
+def test_la_partita_speciale_solo_dove_il_tavolo_vive_nella_pagina():
+    # Col server Python il tavolo nella pagina non c'e': il riquadro parte
+    # nascosto e lo accende app.js solo se trova il trasporto (sito e app). Il
+    # modulo delle scelte viaggia con gli altri, con l'import versionato.
+    index = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert '<button class="tile" id="btnSpecialGame" type="button" hidden>' in index
+    for args in ((), ("--app",)):
+        dist = build(*args)
+        assert (dist / "js" / "special.js").exists()
+        room = (dist / "js" / "room.js").read_text(encoding="utf-8")
+        assert re.search(r'from "\./special\.js\?v=[0-9a-f]+"', room)
 
 
 def test_partita_classica_e_campagna_pesano_uguale():

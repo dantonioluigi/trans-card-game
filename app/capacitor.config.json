@@ -9,6 +9,7 @@
   "plugins": {
     "SystemBars": {
       "style": "DARK",
+      "hidden": true,
       "initialViewportFitValueHint": "cover"
     }
   }

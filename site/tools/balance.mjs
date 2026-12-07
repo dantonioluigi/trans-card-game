@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { Game, MODIFIERS, Phase, buildSchedule, drawModifiers, modifierFits } from "../js/engine.js";
 import * as bots from "../js/bots.js";
 import { hashSeed, seededRandom } from "../js/rng.js";
+import { defaultChoice, specialOptions } from "../js/special.js";
 
 /**
  * Le varianti: carte speciali nel mazzo, un modificatore in ogni round dove ha
@@ -53,9 +54,9 @@ export const VARIANTS = {
   // Come in una partita vera: un modificatore in circa un round su tre.
   double30: { pool: ["double"], chance: 0.3 },
   mix30: { pool: ["trump_S", "double", "no_hook", "first_last", "hidden_bids"], chance: 0.3 },
-  // Quella approvata per la Partita speciale (2026-12-07): Jolly, Fuga e Matto,
-  // e un modificatore circa un round su tre.
-  proposta: { specials: { J: 1, F: 1, M: 1 }, pool: ["trump_S", "double", "no_hook", "first_last", "hidden_bids"], chance: 0.3 },
+  // La Partita speciale come si gioca davvero (approvata il 2026-12-07): le
+  // scelte di partenza della lobby, con le stesse estrazioni del tavolo.
+  proposta: { choice: defaultChoice() },
 };
 
 const TABLES = {
@@ -82,14 +83,13 @@ export function playGame(variantName, tableName, index, mode = "fast") {
   const dealRandom = seededRandom(hashSeed(`mani-${mode}-${index}`));
   const botRandom = seededRandom(hashSeed(`bot-${mode}-${index}`));
   const schedule = buildSchedule(mode);
+  const modRandom = seededRandom(hashSeed(`mod-${index}`));
+  const options = variant.choice
+    ? specialOptions(mode, variant.choice, modRandom)
+    : { specials: variant.specials || null, modifiers: modifiersFor(variant, schedule, modRandom) };
   const game = new Game(
     seats.map((level, i) => ({ id: `p${i}`, name: `Bot ${i}`, isBot: true, botLevel: level })),
-    {
-      mode,
-      random: dealRandom,
-      specials: variant.specials || null,
-      modifiers: modifiersFor(variant, schedule, seededRandom(hashSeed(`mod-${index}`))),
-    },
+    { mode, random: dealRandom, ...options },
   );
   while (!game.isOver) {
     if (game.phase === Phase.ROUND_OVER) game.advanceRound();

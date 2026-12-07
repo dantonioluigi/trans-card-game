@@ -87,6 +87,59 @@ grep -q 'android:windowBackground' "$STYLES" \
 grep -q 'android:windowBackground">#0b1512' "$STYLES" \
   || die "non riesco a impostare lo sfondo della finestra in $STYLES"
 
+# Tutto schermo, come un gioco: in orizzontale l'altezza e' poca e la barra di
+# stato e quella dei tasti se ne prendono piu' di un decimo. SystemBars le
+# nasconde all'avvio ("hidden" in capacitor.config.json); qui scorrendo dal bordo
+# tornano solo per un attimo, e rientrando nell'app si nascondono di nuovo.
+# E il testo resta al 100%: col carattere di sistema ingrandito la WebView
+# ingrandisce le scritte ma non i riquadri, e in orizzontale il titolo si taglia
+# e le righe vanno a capo. Il file di partenza e' quello vuoto di Capacitor: se un
+# giorno non lo fosse, meglio fermarsi che cancellare modifiche fatte a mano.
+APP_ID="$(python3 -c 'import json; print(json.load(open("capacitor.config.json"))["appId"])')"
+[[ "$APP_ID" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ ]] || die "appId non valido: '$APP_ID'"
+MAIN="android/app/src/main/java/${APP_ID//.//}/MainActivity.java"
+[ -f "$MAIN" ] || die "manca $MAIN: il modello di Capacitor e' cambiato?"
+if ! grep -q 'setTextZoom(100)' "$MAIN"; then
+  grep -q 'public class MainActivity extends BridgeActivity {}' "$MAIN" \
+    || die "$MAIN non e' quella vuota di Capacitor: va aggiornata a mano"
+  cat > "$MAIN" <<JAVA
+package ${APP_ID};
+
+import android.os.Bundle;
+import android.webkit.WebView;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+// Scritta da app/build.sh, dove sono spiegate le ragioni.
+public class MainActivity extends BridgeActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView != null) webView.getSettings().setTextZoom(100);
+        hideSystemBars();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    private void hideSystemBars() {
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        bars.hide(WindowInsetsCompat.Type.systemBars());
+    }
+}
+JAVA
+fi
+grep -q 'setTextZoom(100)' "$MAIN" && grep -q 'BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE' "$MAIN" \
+  || die "non riesco a sistemare testo e barre di sistema in $MAIN"
+
 if [ -n "${ANDROID_KEYSTORE:-}" ]; then
   # ----------------------------------------------------------- rilascio firmato
   : "${ANDROID_KEYSTORE_PASSWORD:?manca ANDROID_KEYSTORE_PASSWORD}"

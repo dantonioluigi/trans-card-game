@@ -101,6 +101,7 @@ const deliver = (msg) => session.sink(msg);
 let campaignModule = null;
 let campaignLink = null;
 let offlineLink = null;
+let offlineHandlers = null;
 
 window.TRANS_TRANSPORT = {
   create(handlers) {
@@ -110,6 +111,7 @@ window.TRANS_TRANSPORT = {
     }
     // "Partita contro i bot": il tavolo nella pagina, quello vero.
     if (handlers.local) {
+      offlineHandlers = handlers;
       offlineLink = localTable(handlers);
       return offlineLink;
     }
@@ -586,6 +588,141 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
 
   click("btnLeave");
   check(prop("screenHome", "hidden") === false, "«Esci» dalla partita offline non torna alla home");
+}
+
+/* ---------------------------------------------------------- partita speciale */
+
+{
+  loc.hash = "";
+  localStore.delete("trans.special");
+  loadApp();
+  await sleep(10);
+  check(prop("btnSpecialGame", "hidden") === false, "manca la Partita speciale dove il tavolo vive nella pagina");
+  click("btnSpecialGame");
+  check(await until(() => prop("screenLobby", "hidden") === false), "«Partita speciale» non porta alla lobby");
+  check(prop("chipRoom", "textContent") === "Partita speciale", `in alto nella lobby: ${prop("chipRoom", "textContent")}`);
+  check(prop("specialControls", "hidden") === false, "nella lobby mancano carte e modificatori");
+  check(prop("specialSummary", "textContent") === "Jolly, Fuga, Matto · 5 modificatori",
+        `riassunto delle scelte: ${prop("specialSummary", "textContent")}`);
+
+  // Il riquadro: un interruttore per carta e per modificatore, ognuno con la sua regola.
+  created.length = 0;
+  click("btnSpecialOpen");
+  check(prop("specialOverlay", "hidden") === false, "il riquadro delle scelte non si apre");
+  const options = created.filter((e) => e.className === "special-option on");
+  check(options.length === 8 && options.every((e) => e["attr:aria-pressed"] === "true"), `interruttori accesi: ${options.length}`);
+  check(options.some((e) => String(e.innerHTML).includes("chi centra la dichiarazione prende il doppio")),
+        "nel riquadro manca la regola della doppia posta");
+  const table = offlineLink.table;
+  const jolly = options.find((e) => String(e.innerHTML).includes("<b>Jolly</b>"));
+  check(!!jolly, "nel riquadro manca il Jolly");
+  if (jolly) jolly.onclick();
+  check(JSON.stringify(table.special?.cards) === '["F","M"]', `spegnere il Jolly non arriva al tavolo: ${JSON.stringify(table.special)}`);
+  check(prop("specialSummary", "textContent") === "Fuga, Matto · 5 modificatori", `riassunto dopo: ${prop("specialSummary", "textContent")}`);
+  check(JSON.parse(localStore.get("trans.special") || "{}").cards?.join() === "F,M", "la scelta non viene ricordata per la prossima volta");
+
+  // A partita iniziata il riquadro si chiude da solo.
+  offlineLink.send({ type: "add_bot", level: "facile" });
+  offlineLink.send({ type: "start" });
+  check(prop("screenGame", "hidden") === false && prop("specialOverlay", "hidden") === true,
+        "a partita iniziata il riquadro delle scelte resta aperto");
+  check(prop("chipRoom", "textContent") === "Partita speciale", `in alto in partita: ${prop("chipRoom", "textContent")}`);
+
+  // Un round a dichiarazioni coperte, con il Matto in mano a chi gioca.
+  const game = table.game;
+  const me = game.players.findIndex((p) => !p.isBot);
+  const bot = 1 - me;
+  game.schedule[game.roundIndex] = { ...game.spec, modifier: "hidden_bids" };
+  game.players[me].hand[0] = "*M1";
+  created.length = 0;
+  table.broadcast();
+  check(prop("chipMod", "hidden") === false && prop("chipMod", "textContent") === "✦ Dichiarazioni coperte",
+        `modificatore in alto: ${prop("chipMod", "textContent")}`);
+  check(String(prop("tableCenter", "innerHTML")).includes("quelle degli altri si scoprono a fine round"),
+        "al centro del tavolo manca la regola del modificatore");
+  const matto = created.find((e) => e.dataset && e.dataset.card === "*M1");
+  check(matto && /^card special sp-M\b/.test(matto.className) && matto["attr:aria-label"] === "Matto: vale come Jolly o come Fuga, scegli tu",
+        `il Matto in mano: ${matto && matto.className} / ${matto && matto["attr:aria-label"]}`);
+
+  if (game.currentActor() === bot) bots.act(game, bot);
+  created.length = 0;
+  table.broadcast();
+  check(created.some((e) => String(e.innerHTML).includes('class="bid-badge covered"')), "la dichiarazione coperta del bot non si vede come tale");
+  check(String(prop("bidSub", "textContent")).includes("Le dichiarazioni degli altri sono coperte"),
+        `riga della dichiarazione: ${prop("bidSub", "textContent")}`);
+  // Sul telefono la regola si legge sopra la mano: le due righe ci sono, il CSS sceglie.
+  const status = String(prop("handStatus", "innerHTML"));
+  check(status.includes('<span class="mod-hint">✦ <b>Dichiarazioni coperte</b>: quelle degli altri si scoprono a fine round.</span>') &&
+        status.includes('<span class="cards-hint">Queste sono le tue carte.'), `riga sopra la mano: ${status}`);
+  offlineLink.send({ type: "bid", value: 1 });
+  while (game.phase === "bidding") { bots.act(game, game.currentActor()); table.broadcast(); }
+  if (game.currentActor() === bot) { bots.act(game, bot); table.broadcast(); }
+
+  // Il Matto: toccarlo chiede come vale, la scelta arriva al tavolo.
+  created.length = 0;
+  table.broadcast();
+  const playable = created.find((e) => e.dataset && e.dataset.card === "*M1" && typeof e.onclick === "function");
+  check(!!playable, "il Matto non e' giocabile quando tocca a chi gioca");
+  if (playable) {
+    playable.onclick();
+    check(prop("mattoPanel", "hidden") === false, "toccando il Matto non si sceglie come vale");
+    check(prop("handStatus", "hidden") === true, "con la scelta del Matto aperta resta la riga «tocca a te»");
+    created.length = 0;
+    click("btnMattoJolly");
+    check(prop("handStatus", "hidden") === false, "dopo la scelta del Matto la riga sopra la mano non torna");
+    check(created.some((e) => e.dataset && e.dataset.card === "*M1" && e["attr:aria-label"] === "Matto, giocato come Jolly"),
+          "sul tavolo il Matto non dice come e' stato giocato");
+    const plays = game.currentTrick.length ? game.currentTrick : (game.lastTrick ? game.lastTrick.plays : []);
+    check(plays.some((p) => p.card === "*M1" && p.as === "J"), "il Matto non e' stato giocato come Jolly");
+    check(prop("mattoPanel", "hidden") === true, "dopo la scelta il riquadro del Matto resta aperto");
+  }
+
+  // Briscola diversa: il seme del round si legge al centro e sopra la mano.
+  const trumpSnap = table.snapshotFor(game.players[me].id);
+  Object.assign(trumpSnap.game, { phase: "bidding", trick: [], last_trick: null, legal_bids: [0, 1], legal_cards: [] });
+  trumpSnap.game.round = { ...trumpSnap.game.round, modifier: "trump_S", trump: "S" };
+  offlineHandlers.onMessage(trumpSnap);
+  const centerHtml = String(prop("tableCenter", "innerHTML"));
+  check(centerHtml.includes("✦ Briscola diversa") && centerHtml.includes("questo round la briscola è") && centerHtml.includes("♠"),
+        `al centro con la briscola diversa: ${centerHtml}`);
+  const trumpHint = String(prop("handStatus", "innerHTML"));
+  check(trumpHint.includes("✦ <b>Briscola diversa</b>: questo round la briscola è") && trumpHint.includes("♠"),
+        `sopra la mano con la briscola diversa: ${trumpHint}`);
+
+  // Fine round con prima e ultima presa: il premio si vede, e si spiega.
+  const snap = table.snapshotFor(game.players[me].id);
+  snap.game.phase = "round_over";
+  snap.game.trick = [];
+  snap.game.last_trick = null;
+  snap.game.round.modifier = "first_last";
+  snap.game.last_result = {
+    round: snap.game.round.number,
+    rows: [
+      { name: "Mario", bid: 1, tricks: 1, delta: 20, total: 20, bonus: 5 },
+      { name: "Bot", bid: 0, tricks: 1, delta: 1, total: 1, bonus: 0 },
+    ],
+  };
+  created.length = 0;
+  offlineHandlers.onMessage(snap);
+  check(prop("resultOverlay", "hidden") === false, "il riquadro di fine round non compare");
+  check(String(prop("resultTitle", "textContent")).endsWith("· Prima e ultima presa"), `titolo del round: ${prop("resultTitle", "textContent")}`);
+  check(created.some((e) => String(e.innerHTML).includes('<span class="bonus">★+5</span>')), "nella tabella del round manca il premio");
+  check(String(prop("resultHint", "textContent")).startsWith("★ punti della prima e ultima presa"), `nota: ${prop("resultHint", "textContent")}`);
+
+  click("btnLeave");
+  check(prop("screenHome", "hidden") === false, "«Esci» dalla Partita speciale non torna alla home");
+
+  // La prossima Partita speciale riparte dalle scelte dell'ultima volta.
+  click("btnSpecialGame");
+  check(await until(() => prop("screenLobby", "hidden") === false), "la seconda Partita speciale non parte");
+  check(JSON.stringify(offlineLink.table.special?.cards) === '["F","M"]', "la Partita speciale non riparte dalle ultime scelte");
+  click("btnLeave");
+
+  // La partita contro i bot di sempre non ha niente di tutto questo.
+  click("btnBots");
+  check(await until(() => prop("screenLobby", "hidden") === false), "«Partita contro i bot» non porta alla lobby");
+  check(prop("specialControls", "hidden") === true && offlineLink.table.special === null, "la partita classica ha le scelte speciali");
+  click("btnLeave");
 }
 
 function renderCampaignAgain() {

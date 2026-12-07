@@ -75,6 +75,7 @@
     blindRound: null,  // il round giocato al buio, finche' le carte sono coperte
     revealAt: 0,
     campChapter: null, // il capitolo aperto nella campagna
+    pendingMatto: null, // il Matto toccato: si aspetta "come Jolly" o "come Fuga"
   };
 
   // Le segnalazioni arrivano a chi sviluppa il gioco: e' il contatto dell'informativa.
@@ -110,6 +111,34 @@
     return { rank: code.slice(0, -1), suit: code.slice(-1) };
   }
 
+  // Le carte della Partita speciale: "*J1" Jolly, "*F1" Fuga, "*M1" Matto. Anche
+  // queste passano da un'espressione fissa prima di finire nel DOM.
+  const SPECIAL_RE = /^\*([JFM])[1-4]$/;
+  const specialOf = (code) => (typeof code === "string" && SPECIAL_RE.test(code) ? code.charAt(1) : null);
+  // [nome, cosa fa]: chiavi scritte per intero, cosi' i18n.mjs le trova.
+  const SPECIAL_TEXT = {
+    J: ["card.jolly", "card.jolly_desc"],
+    F: ["card.fuga", "card.fuga_desc"],
+    M: ["card.matto", "card.matto_desc"],
+  };
+  // Jolly una stella (prende), Fuga un cerchio vuoto (non prende), Matto mezzo e mezzo.
+  const SPECIAL_ICONS = {
+    J: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6l2.85 6.05 6.6.8-4.87 4.56 1.27 6.55L12 17.3l-5.85 3.26 1.27-6.55L2.55 9.45l6.6-.8z"/></svg>',
+    F: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.4" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>',
+    M: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.4" fill="none" stroke="currentColor" stroke-width="2.2"/><path fill="currentColor" d="M12 4.6a7.4 7.4 0 0 1 0 14.8z"/></svg>',
+  };
+  // I modificatori: [nome, regola]. La briscola diversa arriva come trump_S/D/C.
+  const MODIFIER_TEXT = {
+    trump: ["mod.trump", "mod.trump_desc"],
+    double: ["mod.double", "mod.double_desc"],
+    no_hook: ["mod.no_hook", "mod.no_hook_desc"],
+    first_last: ["mod.first_last", "mod.first_last_desc"],
+    hidden_bids: ["mod.hidden_bids", "mod.hidden_bids_desc"],
+  };
+  const modifierKind = (id) => (typeof id === "string" && id.startsWith("trump_") ? "trump" : id);
+  // Solo id nostri: un "__proto__" mandato da un tavolo altrui non deve trovare niente.
+  const modifierText = (id) => (Object.hasOwn(MODIFIER_TEXT, modifierKind(id)) ? MODIFIER_TEXT[modifierKind(id)] : null);
+
   /** Un numero dallo stato, mai testo: dentro l'HTML entra solo una cifra. */
   function num(value) {
     const n = Number(value);
@@ -125,7 +154,10 @@
     return t("card.name", { rank: RANK_KEYS[rank] ? t(RANK_KEYS[rank]) : rank, suit: t(SUIT_KEYS[suit]) });
   }
 
-  function cardEl(code, classes = "") {
+  /** @param as  solo per il Matto gia' giocato: "J" o "F", come lo ha giocato chi l'aveva */
+  function cardEl(code, classes = "", as = null) {
+    const special = specialOf(code);
+    if (special) return specialEl(code, special, classes, as);
     const { rank, suit } = parseCode(code);
     const el = document.createElement("div");
     el.className = "card " + (RED.has(suit) ? "red " : "") + classes;
@@ -138,6 +170,25 @@
       `<span class="corner"><span>${rank}</span><span>${symbol}</span></span>` +
       `<span class="pip-big">${symbol}</span>` +
       `<span class="corner br"><span>${rank}</span><span>${symbol}</span></span>`;
+    return el;
+  }
+
+  function specialEl(code, kind, classes, as) {
+    const [nameKey, descKey] = SPECIAL_TEXT[kind];
+    const el = document.createElement("div");
+    el.className = `card special sp-${kind} ` + classes;
+    el.dataset.card = code;
+    el.setAttribute("role", "img");
+    const played = kind === "M" && (as === "J" || as === "F") ? as : null;
+    el.setAttribute("aria-label", played
+      ? t("card.special_as", { name: t(nameKey), as: t(SPECIAL_TEXT[played][0]) })
+      : t("card.special", { name: t(nameKey), desc: t(descKey) }));
+    const icon = SPECIAL_ICONS[kind];
+    el.innerHTML =
+      `<span class="corner">${icon}</span>` +
+      `<span class="sp-face">${icon}<span class="sp-name">${escapeHtml(t(nameKey))}</span></span>` +
+      `<span class="corner br">${icon}</span>` +
+      (played ? `<span class="sp-as sp-as-${played}">${escapeHtml(t(SPECIAL_TEXT[played][0]))}</span>` : "");
     return el;
   }
 
@@ -382,6 +433,8 @@
       // lasciava toccare niente. In partita li decide renderGame.
       hideOverlays();
     }
+    // Le scelte della Partita speciale si fanno in lobby: a partita iniziata il riquadro si chiude.
+    if (which !== "lobby") $("specialOverlay").hidden = true;
     if (which === "home" || which === "campaign") {
       $("btnLeave").hidden = true;
       // Il riquadro del giocatore si apre anche dalla lobby: si chiude solo uscendo.
@@ -390,18 +443,28 @@
   }
 
   function hideOverlays() {
-    ["bidPanel", "resultOverlay", "endOverlay"].forEach((id) => { $(id).hidden = true; });
+    ["bidPanel", "mattoPanel", "resultOverlay", "endOverlay"].forEach((id) => { $(id).hidden = true; });
+    app.pendingMatto = null;
+    $("handStatus").hidden = false;
     closeLastTrick();
   }
 
   /* --- lobby --- */
 
+  /** Il primo cartellino in alto fuori dalle missioni: tavolo, bot o Partita speciale. */
+  function tableChip(state) {
+    if (!app.offline) return t("chip.table", { room: state.room });
+    return state.special ? t("chip.special") : t("chip.offline");
+  }
+
   function renderLobby(state) {
-    $("chipRoom").textContent = app.offline ? t("chip.offline") : t("chip.table", { room: state.room });
-    $("chipRoom").classList.remove("goal");
+    $("chipRoom").textContent = tableChip(state);
+    $("chipRoom").classList.remove("goal", "spare");
     $("chipRound").textContent = tr(state.mode_label);
     $("chipTrump").innerHTML = th("chip.trump", { suitHtml: suitHtml("H") });
+    $("chipMod").hidden = true;
     $("lobbyCode").textContent = state.room;
+    renderSpecialChoice(state);
 
     const list = $("seatList");
     list.innerHTML = "";
@@ -505,6 +568,78 @@
           : t("lobby.ready_free", { n: state.seats.length, free });
   }
 
+  /* --- Partita speciale: le scelte della lobby --- */
+
+  /** Le scelte del tavolo, solo id noti: arrivano dal tavolo e finiscono nel DOM. */
+  function specialChoice(state) {
+    const raw = state && state.special;
+    if (!raw) return null;
+    const known = (list, ids) => ids.filter((id) => Array.isArray(list) && list.includes(id));
+    return { cards: known(raw.cards, Object.keys(SPECIAL_TEXT)), modifiers: known(raw.modifiers, Object.keys(MODIFIER_TEXT)) };
+  }
+
+  function renderSpecialChoice(state) {
+    const choice = specialChoice(state);
+    $("specialControls").hidden = !choice;
+    if (!choice) { $("specialOverlay").hidden = true; return; }
+    const cards = choice.cards.length
+      ? choice.cards.map((kind) => t(SPECIAL_TEXT[kind][0])).join(", ")
+      : t("lobby.special_no_cards");
+    const n = choice.modifiers.length;
+    const mods = n === 0 ? t("lobby.special_no_mods")
+      : n === 1 ? t("lobby.special_mods_one") : t("lobby.special_mods", { n });
+    $("specialSummary").textContent = t("lobby.special_summary", { cards, mods });
+    $("btnSpecialOpen").disabled = !state.is_host;
+    if (!$("specialOverlay").hidden) fillSpecial(state);
+  }
+
+  function openSpecial() {
+    if (!app.state || !specialChoice(app.state)) return;
+    fillSpecial(app.state);
+    $("specialOverlay").hidden = false;
+  }
+
+  /** Un interruttore per carta e per modificatore, ognuno con la sua regola accanto. */
+  function fillSpecial(state) {
+    const choice = specialChoice(state);
+    if (!choice) return;
+    const option = (box, list, id, [nameKey, descKey], icon, field) => {
+      const on = list.includes(id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "special-option" + (on ? " on" : "");
+      btn.setAttribute("aria-pressed", String(on));
+      btn.disabled = !state.is_host;
+      btn.innerHTML =
+        `<span class="opt-icon${icon ? " sp-" + id : ""}" aria-hidden="true">${icon || "✦"}</span>` +
+        `<span class="opt-copy"><b>${escapeHtml(t(nameKey))}</b><span>${escapeHtml(t(descKey))}</span></span>` +
+        `<span class="opt-check" aria-hidden="true">${on ? "✓" : ""}</span>`;
+      btn.onclick = () => {
+        const next = { cards: [...choice.cards], modifiers: [...choice.modifiers] };
+        next[field] = on ? next[field].filter((x) => x !== id) : [...next[field], id];
+        store.set("special", JSON.stringify(next));
+        send({ type: "set_special", cards: next.cards, modifiers: next.modifiers });
+      };
+      box.appendChild(btn);
+    };
+    const cards = $("specialCards");
+    cards.innerHTML = "";
+    for (const kind of Object.keys(SPECIAL_TEXT)) option(cards, choice.cards, kind, SPECIAL_TEXT[kind], SPECIAL_ICONS[kind], "cards");
+    const mods = $("specialMods");
+    mods.innerHTML = "";
+    for (const kind of Object.keys(MODIFIER_TEXT)) option(mods, choice.modifiers, kind, MODIFIER_TEXT[kind], null, "modifiers");
+  }
+
+  /** Le scelte dell'ultima Partita speciale, per ritrovarle alla prossima. */
+  function savedSpecial() {
+    try {
+      const saved = JSON.parse(store.get("special", "null"));
+      return saved && typeof saved === "object" ? saved : true;
+    } catch {
+      return true;
+    }
+  }
+
   function tag(text, extra = "") {
     const el = document.createElement("span");
     el.className = "tag " + extra;
@@ -525,9 +660,7 @@
 
     // In missione al posto del codice del tavolo c'e' l'obiettivo, sempre davanti.
     const mission = runMission();
-    $("chipRoom").textContent = mission
-      ? "🎯 " + L(mission.goal.text)
-      : app.offline ? t("chip.offline") : t("chip.table", { room: state.room });
+    $("chipRoom").textContent = mission ? "🎯 " + L(mission.goal.text) : tableChip(state);
     $("chipRoom").title = mission ? L(mission.title) : "";
     $("chipRoom").classList.toggle("goal", !!mission);
     setFelt(state.felt);
@@ -538,7 +671,14 @@
     trumpChip.innerHTML = g.round.trump
       ? th("chip.trump", { suitHtml: suitHtml(g.round.trump) })
       : th("chip.no_trump");
-    trumpChip.classList.toggle("hot", !g.round.trump);
+    // Partita speciale: il modificatore del round resta scritto in alto per tutto il round.
+    const modText = modifierText(g.round.modifier);
+    trumpChip.classList.toggle("hot", !g.round.trump || modifierKind(g.round.modifier) === "trump");
+    $("chipMod").hidden = !modText;
+    $("chipMod").textContent = modText ? t("mod.chip", { name: t(modText[0]) }) : "";
+    $("chipMod").title = modText ? t(modText[1]) : "";
+    // Sul telefono non ci stanno tutti: il cartellino del tavolo cede il posto.
+    $("chipRoom").classList.toggle("spare", !!modText);
 
     markTurn(myTurnNow(g));
     renderSeats(g, me);
@@ -611,6 +751,11 @@
       const cls = p.tricks > 0 ? "over" : "done";
       return `<div class="bid-badge ${cls}">${th("bid.tricks", { n: num(p.tricks) })}</div>`;
     }
+    // Dichiarazioni coperte: si vede che ha dichiarato e quante prese ha fatto, non quante ne ha dette.
+    if (p.bid_hidden) {
+      const shown = g.phase === "bidding" ? "?" : `${num(p.tricks)}/?`;
+      return `<div class="bid-badge covered" title="${escapeHtml(t("bid.hidden_title"))}">${shown}</div>`;
+    }
     if (p.bid === null || p.bid === undefined) {
       return g.phase === "bidding" ? `<div class="bid-badge">…</div>` : "";
     }
@@ -667,7 +812,7 @@
       const key = play.player + ":" + play.card;
       shown.push(key);
       const motion = collecting ? "collect" : app.trickShown.includes(key) ? "still" : "";
-      const el = cardEl(play.card, (play.player === view.winner ? "winning " : "") + motion);
+      const el = cardEl(play.card, (play.player === view.winner ? "winning " : "") + motion, play.as);
       // Dal centro verso chi l'ha giocata; il CSS la stringe in verticale dove il
       // panno e' basso (telefono in orizzontale).
       el.style.setProperty("--dx", ((seat.x - 50) * spread).toFixed(2));
@@ -686,11 +831,31 @@
   function renderCenter(g) {
     const center = $("tableCenter");
     const view = trickView(g);
+    const mod = view.plays.length ? "" : modifierLine(g);
+    // Sul telefono, col modificatore, il numero del round lascia il posto al suo nome.
+    center.classList.toggle("with-mod", !!mod);
     if (view.plays.length) { center.innerHTML = ""; return; }
     const label = g.round.kind === "normal" ? "" : g.round.kind_label;
-    center.innerHTML = label
+    center.innerHTML = (label
       ? `${escapeHtml(tr(label))}<span class="sub">${th("center.cards", { n: num(g.round.cards) })}</span>`
-      : `<span class="sub">${th("center.round", { n: num(g.round.number), total: num(g.round.total) })}</span>`;
+      : `<span class="sub">${th("center.round", { n: num(g.round.number), total: num(g.round.total) })}</span>`) +
+      mod;
+  }
+
+  /** La regola del modificatore del round, come HTML; per la briscola diversa dice il seme. */
+  function modifierRule(g) {
+    const text = modifierText(g.round.modifier);
+    if (!text) return "";
+    return modifierKind(g.round.modifier) === "trump" && g.round.trump
+      ? th("mod.trump_round", { suitHtml: suitHtml(g.round.trump) })
+      : escapeHtml(t(text[1]));
+  }
+
+  /** Partita speciale: il modificatore del round al centro del panno, con la sua regola. */
+  function modifierLine(g) {
+    const text = modifierText(g.round.modifier);
+    if (!text) return "";
+    return `<span class="mod-line">${escapeHtml(t("mod.chip", { name: t(text[0]) }))}</span><span class="mod-rule">${modifierRule(g)}</span>`;
   }
 
   function renderHand(g) {
@@ -746,18 +911,18 @@
     let restored = false;
     g.hand.forEach((code, i) => {
       const playable = legal.has(code);
-      const el = cardEl(code, (myTurn ? (playable ? "playable " : "blocked ") : "") + motion);
+      const picked = code === app.pendingMatto ? "picked " : "";
+      const el = cardEl(code, (myTurn ? (playable ? "playable " : "blocked ") : "") + picked + motion);
       fan(el, i);
       if (myTurn && playable) {
-        el.onclick = () => { app.handByKeyboard = false; send({ type: "play", card: code }); };
+        el.onclick = () => playFromHand(code, false);
         // Da tastiera: Tab porta sulle carte giocabili, Invio o spazio le giocano.
         el.tabIndex = 0;
         el.setAttribute("role", "button");
         el.onkeydown = (e) => {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
-          app.handByKeyboard = true;
-          send({ type: "play", card: code });
+          playFromHand(code, true);
         };
         first = first || el;
       }
@@ -772,6 +937,34 @@
     status.innerHTML = handStatusText(g, myTurn);
   }
 
+  /** Una carta dalla mano. Il Matto prima chiede quanto vale: Jolly o Fuga. */
+  function playFromHand(code, byKeyboard) {
+    app.handByKeyboard = byKeyboard;
+    if (specialOf(code) === "M") {
+      app.pendingMatto = code;
+      render();
+      if (byKeyboard) $("btnMattoJolly").focus();
+      return;
+    }
+    app.pendingMatto = null;
+    send({ type: "play", card: code });
+  }
+
+  function playMatto(as) {
+    const card = app.pendingMatto;
+    if (!card) return;
+    app.pendingMatto = null;
+    $("mattoPanel").hidden = true;
+    $("handStatus").hidden = false;
+    send({ type: "play", card, as });
+  }
+
+  function cancelMatto() {
+    if (!app.pendingMatto) return;
+    app.pendingMatto = null;
+    if (app.state) render();
+  }
+
   function handStatusText(g, myTurn) {
     if (g.phase === "game_over") return th("hand.game_over");
     if (g.phase === "round_over") return th("hand.round_over");
@@ -781,9 +974,15 @@
         return th("hand.waiting", { name: actor ? actor.name : "…" });
       }
       // Il pannello sopra dice gia' "quante prese?": qui ricordiamo la briscola.
-      return g.round.trump
+      const cards = g.round.trump
         ? th("hand.cards_trump", { suitHtml: suitHtml(g.round.trump) })
         : th("hand.cards_no_trump");
+      // Partita speciale: sul telefono la regola del modificatore al centro non
+      // ci sta, e la si legge qui mentre si dichiara (il CSS sceglie quale riga).
+      const text = modifierText(g.round.modifier);
+      if (!text) return cards;
+      const hint = th("mod.hint", { name: t(text[0]), ruleHtml: modifierRule(g) });
+      return `<span class="mod-hint">${hint}</span><span class="cards-hint">${cards}</span>`;
     }
     if (myTurn) {
       const lead = g.lead_suit
@@ -905,11 +1104,12 @@
     if (bidding) {
       $("bidTitle").textContent = t(g.round.blind ? "bid.title_blind" : "bid.title");
       const declared = g.players.reduce((s, p) => s + (p.bid || 0), 0);
-      const missing = g.players.filter((p) => p.bid === null).length - 1;
+      // A dichiarazioni coperte chi ha gia' parlato ha bid null ma bid_hidden.
+      const missing = g.players.filter((p) => p.bid === null && !p.bid_hidden).length - 1;
       const banned = g.forbidden_bid;
-      const context = t(g.round.blind ? "bid.ctx_blind" : "bid.ctx", {
-        cards: num(g.round.cards), declared: num(declared),
-      });
+      const context = g.round.modifier === "hidden_bids"
+        ? t("bid.ctx_hidden", { cards: num(g.round.cards) })
+        : t(g.round.blind ? "bid.ctx_blind" : "bid.ctx", { cards: num(g.round.cards), declared: num(declared) });
       $("bidSub").textContent = banned === null || banned === undefined
         ? context + (missing > 0 ? t(missing === 1 ? "bid.missing_one" : "bid.missing", { n: missing }) : "")
         : context + t("bid.banned", { banned: num(banned), cards: num(g.round.cards) });
@@ -944,13 +1144,25 @@
       $("bidConfirm").hidden = true;
     }
 
+    // Il Matto toccato: finche' resta giocabile si sceglie come vale.
+    if (app.pendingMatto && !g.legal_cards.includes(app.pendingMatto)) app.pendingMatto = null;
+    $("mattoPanel").hidden = !app.pendingMatto;
+    // La domanda e' gia' il pannello: la riga "tocca a te" spingerebbe su il panno.
+    $("handStatus").hidden = !!app.pendingMatto;
+
     // Fine round
     const roundOver = g.phase === "round_over" && !holding;
     $("resultOverlay").hidden = !roundOver;
     if (roundOver && g.last_result) {
-      $("resultTitle").textContent = t("res.title", { n: num(g.last_result.round), title: tr(g.round.title) });
+      const modText = modifierText(g.round.modifier);
+      $("resultTitle").textContent = modText
+        ? t("res.title_mod", { n: num(g.last_result.round), title: tr(g.round.title), mod: t(modText[0]) })
+        : t("res.title", { n: num(g.last_result.round), title: tr(g.round.title) });
       fillResultTable($("resultTable"), g.last_result.rows, g.round.kind === "misere");
-      $("resultHint").textContent = t("res.hint");
+      // Partita speciale: perche' i punti di questo round sono diversi dal solito.
+      const kind = modifierKind(g.round.modifier);
+      const note = kind === "first_last" ? t("res.first_last") + " " : kind === "double" ? t("res.double") + " " : "";
+      $("resultHint").textContent = note + t("res.hint");
     }
 
     // Fine partita. In missione al suo posto c'e' l'esito della campagna.
@@ -1007,7 +1219,7 @@
       const won = play.player === shot.winner;
       const figure = document.createElement("figure");
       if (won) figure.className = "winner-seat";
-      figure.appendChild(cardEl(play.card, won ? "winning" : ""));
+      figure.appendChild(cardEl(play.card, won ? "winning" : "", play.as));
       const caption = document.createElement("figcaption");
       caption.textContent = shot.names[play.player] ?? "?"; // il nome e' di un altro: mai come HTML
       figure.appendChild(caption);
@@ -1128,7 +1340,9 @@
           `<td>${escapeHtml(row.name)}</td>` +
           `<td>${row.bid === null || row.bid === undefined ? "—" : num(row.bid)}</td>` +
           `<td>${num(row.tricks)}</td>` +
-          `<td class="${cls}">${sign}${num(row.delta)}</td>` +
+          `<td class="${cls}">${sign}${num(row.delta)}` +
+          // Prima e ultima presa: quanto del round viene dal premio.
+          (Number(row.bonus) > 0 ? ` <span class="bonus">★+${num(row.bonus)}</span>` : "") + `</td>` +
           `<td>${num(row.total)}</td>`;
       }
       table.appendChild(tr);
@@ -1612,8 +1826,11 @@
    * "Partita contro i bot": un tavolo nella pagina (localTable), senza rete ne'
    * servizi esterni. Si passa dalla lobby per scegliere bot e durata. Col server
    * Python il tavolo nella pagina non c'e': allora e' un tavolo normale del server.
+   *
+   * La "Partita speciale" e' lo stesso tavolo, con carte speciali e modificatori
+   * scelti in lobby (si riparte dalle scelte dell'ultima volta).
    */
-  function startOffline() {
+  function startOffline(special = false) {
     const name = homeName() || app.name || t("camp.you");
     if (!window.TRANS_TRANSPORT) return connect("", name);
     if (app.link) app.link.close();
@@ -1623,6 +1840,7 @@
     app.wantConnection = false;
     app.link = window.TRANS_TRANSPORT.create({
       local: true,
+      ...(special ? { special: savedSpecial() } : {}),
       onOpen: () => send({ type: "join", room: null, name, player_id: null, secret: null, look: visibleLook() }),
       onMessage: handleMessage,
       onClose: () => {},
@@ -1712,7 +1930,18 @@
     };
 
     $("codeJoin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnJoin").click(); });
-    $("btnBots").onclick = startOffline;
+    $("btnBots").onclick = () => startOffline(false);
+    // La Partita speciale vive solo nel tavolo della pagina: col server Python non c'e'.
+    $("btnSpecialGame").hidden = !window.TRANS_TRANSPORT;
+    $("btnSpecialGame").onclick = () => startOffline(true);
+    // Tre riquadri affiancati: sul telefono l'icona va sopra il titolo.
+    $("soloPanel").classList.toggle("trio", !!window.TRANS_TRANSPORT);
+    $("btnSpecialOpen").onclick = openSpecial;
+    $("btnCloseSpecial").onclick = () => { $("specialOverlay").hidden = true; };
+    $("specialOverlay").onclick = (e) => { if (e.target === $("specialOverlay")) $("specialOverlay").hidden = true; };
+    $("btnMattoJolly").onclick = () => playMatto("J");
+    $("btnMattoFuga").onclick = () => playMatto("F");
+    $("btnMattoCancel").onclick = cancelMatto;
     // "Anche senza rete" e' vero solo dove il tavolo vive nella pagina (sito statico e app).
     $("botsHint").hidden = !window.TRANS_TRANSPORT;
 
@@ -1822,7 +2051,9 @@
         closePlayer();
         closeMission();
         $("styleOverlay").hidden = true;
+        $("specialOverlay").hidden = true;
         cancelBid();
+        cancelMatto();
         return;
       }
       // Mentre si scrive in chat i tasti sono della chat.

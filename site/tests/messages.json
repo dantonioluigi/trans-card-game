@@ -96,6 +96,12 @@
   ]
  },
  {
+  "text": "a questo tavolo si gioca la partita classica",
+  "src": [
+   "site/js/room.js"
+  ]
+ },
+ {
   "text": "carta non giocabile",
   "src": [
    "trans/engine.py"

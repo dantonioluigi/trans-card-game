@@ -242,7 +242,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 }
 .tile-icon svg { width: 24px; height: 24px; }
 .tile-copy { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
-.tile-title { font-size: 1rem; font-weight: 700; }
+.tile-title { font-size: 1rem; font-weight: 700; text-wrap: balance; }
 .tile-sub { font-size: .78rem; color: var(--ink-dim); line-height: 1.35; }
 
 .hint { color: var(--ink-dim); font-size: .82rem; margin: .8rem 0 0; line-height: 1.5; }
@@ -326,6 +326,9 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
    stesso peso. Se la campagna non c'e', la partita prende tutta la riga. */
 .solo-modes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .7rem; }
 .solo-modes .tile { margin: 0; }
+/* Tre riquadri affiancati (sito e app): l'icona sopra il titolo, se no il testo
+   va a capo quasi una parola per riga. */
+.trio .solo-modes .tile { flex-direction: column; align-items: flex-start; gap: .5rem; padding: .7rem .8rem; }
 .solo-cell .tile { height: 100%; }
 #campaignMini { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-progress {
@@ -698,6 +701,120 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   width: auto; min-height: 38px; margin: 0; padding: .45rem .9rem; font-size: .85rem;
 }
 .primary.compact { margin-bottom: 4px; }
+
+/* ----------------------------------------------------- Partita speciale -- */
+
+/* Le tre carte speciali: avorio come le altre, un emblema al posto del seme.
+   Jolly una stella d'oro (prende), Fuga un anello verde (non prende), Matto
+   mezzo e mezzo, color prugna. */
+.card.special { --sp: #9a6a15; color: var(--sp); }
+.card.special.sp-F { --sp: #2c5a53; }
+.card.special.sp-M { --sp: #6c2a57; }
+.card.special .corner svg { width: 1em; height: 1em; display: block; }
+.card.special .sp-face {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: .12em; pointer-events: none;
+}
+.card.special .sp-face svg { width: calc(var(--cw, 62px) * .44); height: calc(var(--cw, 62px) * .44); }
+.card.special.sp-J .sp-face svg { filter: drop-shadow(0 1px 0 rgba(255, 240, 190, .9)); }
+.card.special .sp-name {
+  font-family: var(--font); font-weight: 700; text-transform: uppercase;
+  font-size: calc(var(--cw, 62px) * .13); letter-spacing: .12em;
+}
+/* Il Matto gia' giocato: un cartellino dice come vale. */
+.card.special .sp-as {
+  position: absolute; left: 50%; bottom: -.55em; transform: translateX(-50%);
+  padding: .1em .45em; border-radius: 999px;
+  font-family: var(--font); font-weight: 700; font-size: calc(var(--cw, 62px) * .14);
+  letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  color: #24190a; background: var(--foil); box-shadow: 0 2px 6px rgba(0, 0, 0, .45);
+}
+.card.special .sp-as-F { color: #eaf4f1; background: #2c5a53; }
+/* Il Matto toccato, in attesa della scelta. */
+.hand .card.picked {
+  z-index: 1;
+  transform: translateY(calc(var(--arc, 0) * var(--arc-k, 1) * var(--cw) - 14px)) rotate(calc(var(--fan, 0deg) * var(--fan-k, 1)));
+  box-shadow: 0 0 0 3px var(--gold), 0 0 22px rgba(227, 195, 119, .55);
+}
+.matto-panel .bid-confirm { border-left: 0; padding-left: 0; margin-left: 0; }
+
+/* Il modificatore del round al centro del panno, sotto il numero del round.
+   Il centro scala col panno: i due testi non scendono sotto una misura leggibile. */
+.table-center .mod-line {
+  display: block; margin-top: .5rem;
+  font-family: var(--font-display); font-size: max(.5em, .72rem); letter-spacing: .16em; color: var(--gold);
+}
+.table-center .mod-rule {
+  display: block; margin-top: .25rem;
+  font-family: var(--font); font-size: max(.36em, .7rem); font-weight: 600; letter-spacing: .04em;
+  text-transform: none; white-space: normal; max-width: 22em; margin-inline: auto;
+  color: var(--ink-soft);
+}
+#chipMod { max-width: 30vw; overflow: hidden; text-overflow: ellipsis; }
+/* La regola nella riga sopra la mano serve solo sul telefono (vedi sotto). */
+.hand-status .mod-hint { display: none; }
+/* Sul telefono, in orizzontale o in verticale, al centro del panno ci sta solo
+   il nome del modificatore, al posto del numero del round, e se serve va a
+   capo fra i posti ai lati; la regola si legge nella riga sopra la mano mentre
+   dichiari. In alto il modificatore prende il posto del cartellino del tavolo. */
+@media (max-width: 560px), (orientation: landscape) and (max-height: 520px) {
+  .table-center.with-mod .sub, .table-center .mod-rule { display: none; }
+  .table-center .mod-line { margin: 0 auto; max-width: 40vw; white-space: normal; font-size: .64rem; letter-spacing: .1em; }
+  .hand-status .mod-hint { display: inline; }
+  .hand-status .cards-hint { display: none; }
+  #chipRoom.spare:not(.goal) { display: none; }
+  #chipMod { max-width: none; }
+  /* La scelta del Matto su una riga sola: un pannello alto schiaccia il panno. */
+  .matto-panel .bid-confirm { flex-wrap: nowrap; justify-content: center; gap: .35rem; }
+  .matto-panel .compact { padding: .35rem .6rem; }
+}
+
+/* Dichiarazioni coperte: si sa che ha dichiarato, non quanto. */
+.player-seat .bid-badge.covered {
+  background: linear-gradient(160deg, #2a3d34, #1b2a23); color: var(--gold);
+  border: 1px dashed var(--gold-dim);
+}
+/* Nella tabella del round: quanto del punteggio viene da prima e ultima presa. */
+.result-table .bonus { font-size: .78em; color: var(--gold); font-weight: 700; white-space: nowrap; }
+
+/* In lobby una riga sola; le scelte stanno nel riquadro. */
+.special-summary { display: flex; align-items: center; gap: .5rem; }
+.special-text { flex: 1; min-width: 0; font-size: .82rem; color: var(--ink-soft); line-height: 1.35; }
+.special-summary .ghost.compact { flex: none; }
+
+.special-dialog { width: min(520px, 94vw); }
+.special-dialog h3 {
+  margin: 1rem 0 .2rem; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--gold);
+}
+.special-dialog .dialog-sub { margin-bottom: .6rem; font-size: .8rem; }
+.special-dialog > .primary { width: 100%; margin-top: 1rem; }
+.special-list { display: flex; flex-direction: column; gap: .45rem; }
+.special-option {
+  display: flex; align-items: center; gap: .7rem; width: 100%; margin: 0;
+  padding: .55rem .7rem; border-radius: 12px; text-align: left;
+  background: rgba(8, 20, 16, .55); border: 1px solid var(--panel-line);
+  color: var(--ink-dim); cursor: pointer; font: inherit;
+  transition: border-color .12s ease, background .12s ease;
+}
+.special-option:hover:not(:disabled) { border-color: var(--gold-dim); }
+.special-option.on { color: var(--ink); border-color: var(--gold-dim); background: rgba(227, 195, 119, .08); }
+.special-option .opt-icon {
+  flex: none; display: grid; place-items: center; width: 34px; height: 46px; border-radius: 6px;
+  background: linear-gradient(160deg, var(--ivory), var(--card-face)); color: #9a6a15;
+  font-size: 1.1rem; box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+}
+.special-option .opt-icon svg { width: 22px; height: 22px; }
+.special-option .opt-icon.sp-F { color: #2c5a53; }
+.special-option .opt-icon.sp-M { color: #6c2a57; }
+.special-option:not(.on) .opt-icon { opacity: .45; filter: saturate(.3); }
+.special-option .opt-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.special-option .opt-copy b { font-size: .95rem; }
+.special-option .opt-copy span { font-size: .78rem; line-height: 1.35; }
+.special-option .opt-check {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  border: 1px solid var(--panel-line-hi); color: #24190a; font-weight: 700;
+}
+.special-option.on .opt-check { background: var(--foil); border-color: #7d5810; }
 
 /* ------------------------------------------------------------- sidebar -- */
 
@@ -1196,6 +1313,8 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 
 @media (max-width: 420px) {
   .solo-modes { grid-auto-flow: row; grid-auto-rows: 1fr; }
+  /* Uno sotto l'altro c'e' spazio: l'icona torna di fianco. */
+  .trio .solo-modes .tile { flex-direction: row; align-items: center; gap: .8rem; padding: .55rem .9rem .55rem .6rem; }
   .seat-row { gap: .45rem; padding-right: .1rem; }
   .seat-row .kick { min-width: 32px; }
 }
@@ -1310,6 +1429,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .tile-icon svg { width: 18px; height: 18px; }
   .tile-title { font-size: .85rem; }
   .tile-sub { font-size: .64rem; }
+  .trio .solo-modes .tile { gap: .3rem; padding: .4rem .55rem; }
   .friends-row { margin-top: 0; gap: .4rem; flex-wrap: nowrap; }
   .friends-row .primary { min-height: 34px; padding: .3rem .7rem; font-size: .85rem; margin-bottom: 4px; }
   .join-row { flex: 0 1 auto; }
@@ -1566,6 +1686,18 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 [data-mode="office"] .bid-grid button {
   background: var(--bg-soft); color: var(--ink); border-color: var(--panel-line); box-shadow: none;
 }
+/* Partita speciale in ufficio: niente emblemi colorati, il nome basta. */
+[data-mode="office"] .card.special { --sp: var(--ink); }
+[data-mode="office"] .card.special .sp-face svg { display: none; }
+[data-mode="office"] .card.special .sp-as,
+[data-mode="office"] .card.special .sp-as-F { background: var(--accent-soft); color: var(--ink); box-shadow: none; }
+[data-mode="office"] .hand .card.picked { transform: translateY(-8px); box-shadow: 0 0 0 2px var(--gold); }
+[data-mode="office"] .table-center .mod-line,
+[data-mode="office"] .table-center .mod-rule { color: var(--ink-dim); }
+[data-mode="office"] .player-seat .bid-badge.covered { border-style: dashed; }
+[data-mode="office"] .special-option { background: var(--bg-soft); }
+[data-mode="office"] .special-option .opt-icon { background: var(--card-face); color: var(--ink); box-shadow: none; }
+[data-mode="office"] .special-option.on .opt-check { background: var(--gold); border-color: var(--gold); color: var(--accent-ink); }
 
 /* Il turno resta chiaro, ma fermo: qualcosa che lampeggia si nota da lontano.
    E niente carte che volano. */

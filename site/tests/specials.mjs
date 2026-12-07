@@ -1,6 +1,7 @@
-/* La Partita speciale nel motore: carte speciali, modificatori, storia delle
- * prese, compiti e mani ripetibili da un seme. Le partite normali non devono
- * accorgersi di niente (quello lo garantisce anche run.mjs).
+/* La Partita speciale: carte speciali, modificatori, storia delle prese,
+ * compiti e mani ripetibili da un seme nel motore; le scelte della lobby e il
+ * tavolo nella pagina. Le partite normali non devono accorgersi di niente
+ * (quello lo garantisce anche run.mjs).
  *
  *   node site/tests/specials.mjs
  */
@@ -12,6 +13,8 @@ import {
 } from "../js/engine.js";
 import * as bots from "../js/bots.js";
 import { hashSeed, seededRandom } from "../js/rng.js";
+import { Table, localTable } from "../js/room.js";
+import { cleanChoice, defaultChoice, specialOptions } from "../js/special.js";
 import { TASKS, winningCard } from "../js/tasks.js";
 
 let checks = 0;
@@ -322,6 +325,127 @@ check(same(botSpot(["*F1", "AS"], ["2S", "3S"], 1, 0, { F: 1 }), { card: "*F1", 
       "il bot che vuole perdere non scappa con la Fuga");
 check(same(botSpot(["*J1", "2S"], ["AS", "KS"], 1, 0, { J: 1 }), { card: "2S", as: null }),
       "il bot che vuole perdere butta via il Jolly");
+
+/* ------------------------------------------ il tavolo della Partita speciale */
+
+{
+  const all = defaultChoice();
+  check(same(all, { cards: ["J", "F", "M"], modifiers: ["trump", "double", "no_hook", "first_last", "hidden_bids"] }),
+        `scelte di partenza: ${JSON.stringify(all)}`);
+  check(same(cleanChoice({ cards: ["M", "X", "J", "M"], modifiers: ["double", "__proto__", "trump_S"] }),
+             { cards: ["J", "M"], modifiers: ["double"] }), "le scelte del client non vengono ripulite");
+  check(same(cleanChoice({ cards: "JFM", modifiers: null }), { cards: [], modifiers: [] }) && same(cleanChoice(null), { cards: [], modifiers: [] }),
+        "scelte non valide accettate");
+
+  // Circa un round su tre, solo dove il modificatore ha senso, e la briscola pesa come gli altri.
+  const random = seededRandom(hashSeed("modificatori"));
+  const schedule = buildSchedule("fast");
+  const kinds = {};
+  const suits = {};
+  let drawn = 0;
+  let fitting = 0;
+  for (let i = 0; i < 400; i++) {
+    const { specials, modifiers } = specialOptions("fast", all, random);
+    if (i === 0) check(same(specials, { J: 1, F: 1, M: 1 }), `carte della partita: ${JSON.stringify(specials)}`);
+    modifiers.forEach((id, r) => {
+      if (schedule[r].hasBidding) fitting++;
+      if (id === null) return;
+      check(modifierFits(schedule[r], id), `modificatore fuori posto: ${id} nel round ${r + 1}`);
+      if (schedule[r].hasBidding) drawn++;
+      const kind = id.startsWith("trump_") ? "trump" : id;
+      kinds[kind] = (kinds[kind] || 0) + 1;
+      if (kind === "trump") check(["trump_S", "trump_D", "trump_C"].includes(id), `briscola estratta: ${id}`);
+      if (kind === "trump") suits[id] = (suits[id] || 0) + 1;
+    });
+  }
+  // Il seme si estrae a caso fra i tre: picche, quadri e fiori escono piu' o meno uguali.
+  const suitCounts = ["trump_S", "trump_D", "trump_C"].map((id) => suits[id] || 0);
+  check(suitCounts.every((c) => Math.abs(c - kinds.trump / 3) < kinds.trump * 0.12),
+        `semi della briscola diversa: ${JSON.stringify(suits)}`);
+  const share = drawn / fitting;
+  check(share > 0.29 && share < 0.38, `round con un modificatore: ${(100 * share).toFixed(1)}% invece di circa un terzo`);
+  const counts = ["double", "no_hook", "first_last", "hidden_bids"].map((k) => kinds[k] || 0);
+  check(counts.every((c) => Math.abs(c - kinds.trump * 0.8) < kinds.trump * 0.35),
+        `la briscola diversa non pesa come gli altri: ${JSON.stringify(kinds)}`);
+  const none = specialOptions("long", { cards: [], modifiers: [] }, random);
+  check(none.specials === null && none.modifiers.length === 20 && none.modifiers.every((m) => m === null), "senza scelte la partita non e' la classica");
+  const onlyDouble = specialOptions("long", { cards: ["F"], modifiers: ["double"] }, random);
+  check(same(onlyDouble.specials, { F: 1 }) && onlyDouble.modifiers.every((m) => m === null || m === "double"), "esce un modificatore non scelto");
+}
+
+{
+  // Il tavolo nella pagina: la Partita speciale la apre solo lui, la classica rifiuta le scelte.
+  const inbox = [];
+  const link = localTable({ special: true, onOpen() {}, onMessage: (m) => inbox.push(m), onClose() {} });
+  link.send({ type: "join", room: null, name: "Luigi", player_id: null, secret: null });
+  const table = link.table;
+  const lobby = () => inbox.filter((m) => m.type === "state").at(-1);
+  check(same(lobby().special, defaultChoice()), `la lobby della Partita speciale non dice le scelte: ${JSON.stringify(lobby().special)}`);
+  link.send({ type: "set_special", cards: ["J", "M"], modifiers: ["double", "boh"] });
+  check(same(table.special, { cards: ["J", "M"], modifiers: ["double"] }) && same(lobby().special, table.special),
+        `scelte cambiate in lobby: ${JSON.stringify(table.special)}`);
+  link.send({ type: "add_bot", level: "esperto" });
+  table.gameOptions = { random: seededRandom(hashSeed("tavolo speciale")) };
+  link.send({ type: "start" });
+  const game = table.game;
+  check(game && same(game.specials, { J: 1, M: 1 }) && game.deck.length === 54, "la partita non ha le carte scelte");
+  check(game.schedule.every((s) => !s.modifier || s.modifier === "double"), "la partita ha un modificatore non scelto");
+  inbox.length = 0;
+  link.send({ type: "set_special", cards: [], modifiers: [] });
+  check(inbox.some((m) => m.type === "error" && m.message === "partita gia' iniziata"), "le scelte cambiano a partita iniziata");
+
+  // Le scelte le fa solo chi ha creato il tavolo.
+  const shared = new Table("SPEC");
+  shared.special = defaultChoice();
+  shared.join("p-host", "Luigi", () => {});
+  shared.join("p-ospite", "Anna", () => {});
+  let refused = "";
+  try { shared.setSpecial("p-ospite", { cards: [], modifiers: [] }); } catch (err) { refused = err.message; }
+  check(refused === "solo chi ha creato il tavolo puo' farlo" && same(shared.special, defaultChoice()),
+        `un ospite cambia le scelte: ${refused} / ${JSON.stringify(shared.special)}`);
+
+  // Il Matto passa dai messaggi con la sua scelta; senza scelta, errore. Si
+  // gioca finche' non arriva in mano a chi gioca (con la rivincita, se serve).
+  const me = game.players.findIndex((p) => !p.isBot);
+  let played = false;
+  for (let match = 0; match < 10 && !played; match++) {
+    const current = table.game;
+    let guard = 0;
+    while (!current.isOver && !played) {
+      if (++guard > 3000) break;
+      if (current.phase === Phase.ROUND_OVER) { current.advanceRound(); continue; }
+      const actor = current.currentActor();
+      if (actor === me && current.phase === Phase.PLAYING && current.legalCards(me).includes("*M1")) {
+        inbox.length = 0;
+        link.send({ type: "play", card: "*M1" });
+        check(inbox.some((m) => m.type === "error" && m.message === "il Matto vale come Jolly o come Fuga: scegli tu"),
+              "il Matto senza scelta non da' errore");
+        link.send({ type: "play", card: "*M1", as: "F" });
+        const plays = current.currentTrick.length ? current.currentTrick : (current.lastTrick ? current.lastTrick.plays : []);
+        check(plays.some((p) => p.card === "*M1" && p.as === "F"), "la scelta del Matto non arriva al motore");
+        played = true;
+        continue;
+      }
+      bots.act(current, actor); // anche al posto di chi gioca, come negli altri test
+    }
+    if (!played) link.send({ type: "rematch" });
+  }
+  check(played, "in dieci partite il Matto non e' mai arrivato in mano a chi gioca");
+  link.close();
+
+  const classic = [];
+  const plain = localTable({ onOpen() {}, onMessage: (m) => classic.push(m), onClose() {} });
+  plain.send({ type: "join", room: null, name: "Luigi", player_id: null, secret: null });
+  plain.send({ type: "set_special", cards: ["J"], modifiers: [] });
+  check(classic.some((m) => m.type === "error" && m.message === "a questo tavolo si gioca la partita classica"),
+        "il tavolo classico accetta le scelte della Partita speciale");
+  check(classic.filter((m) => m.type === "state").every((m) => !("special" in m)), "lo stato del tavolo classico ha il campo special");
+  plain.send({ type: "add_bot", level: "normale" });
+  plain.send({ type: "start" });
+  check(plain.table.game && same(plain.table.game.deck, fullDeck()) && plain.table.game.schedule.every((s) => !s.modifier),
+        "il tavolo classico gioca con carte speciali o modificatori");
+  plain.close();
+}
 
 /* ------------------------------------- partite intere di bot, con tutto */
 

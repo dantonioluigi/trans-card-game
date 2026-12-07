@@ -16,6 +16,8 @@
     <span class="chip" id="chipRoom"></span>
     <span class="chip" id="chipRound"></span>
     <span class="chip" id="chipTrump"></span>
+    <!-- Partita speciale: il modificatore del round, se c'e'. -->
+    <span class="chip hot" id="chipMod" hidden></span>
   </div>
   <div class="topbar-actions">
     <button class="ghost lang" id="btnLang" type="button" title="Cambia lingua" data-i18n-attr="title:top.lang_title"><span class="l-it">IT</span> | <span class="l-en">EN</span></button>
@@ -52,8 +54,8 @@
 
     <!-- Due strade, come nelle app di giochi di carte: da soli o con gli altri. -->
     <div class="home-main">
-      <!-- La partita classica e la campagna pesano uguale: due riquadri gemelli,
-           la partita prima perche' e' il cuore del gioco. -->
+      <!-- La partita classica, la Partita speciale e la campagna pesano uguale:
+           riquadri gemelli, la partita prima perche' e' il cuore del gioco. -->
       <div class="panel" id="soloPanel">
         <h2 data-i18n="home.solo">Da solo</h2>
         <div class="solo-modes">
@@ -67,7 +69,17 @@
               <span class="tile-sub" id="botsHint" data-i18n="home.bots_hint" hidden>Si gioca anche senza rete.</span>
             </span>
           </button>
-          <!-- La campagna c'e' solo dove esiste il tavolo nella pagina (sito statico e app). -->
+          <!-- Partita speciale e campagna ci sono solo dove esiste il tavolo nella
+               pagina (sito statico e app): col server Python no. -->
+          <button class="tile" id="btnSpecialGame" type="button" hidden>
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/></svg>
+            </span>
+            <span class="tile-copy">
+              <span class="tile-title" data-i18n="home.special">Partita speciale</span>
+              <span class="tile-sub" data-i18n="home.special_sub">Jolly, Fuga, Matto e un modificatore ogni tanto</span>
+            </span>
+          </button>
           <div class="solo-cell" id="campaignPanel" hidden>
             <button class="tile" id="btnCampaign" type="button">
               <span class="tile-icon" aria-hidden="true">
@@ -158,6 +170,15 @@
             </div>
           </div>
 
+          <!-- Solo nella Partita speciale: una riga sola, le scelte stanno in un riquadro. -->
+          <div class="control-group" id="specialControls" hidden>
+            <span class="label" data-i18n="lobby.special">Carte e modificatori</span>
+            <div class="special-summary">
+              <span class="special-text" id="specialSummary"></span>
+              <button class="ghost compact" id="btnSpecialOpen" type="button" data-i18n="lobby.special_change">Cambia</button>
+            </div>
+          </div>
+
           <div class="lobby-go">
             <button class="primary big" id="btnStart" type="button" data-i18n="lobby.start">Inizia la partita</button>
             <p class="hint" id="lobbyHint"></p>
@@ -190,6 +211,17 @@
             <span class="bid-chosen" id="bidChosen"></span>
             <button class="primary compact" id="btnBidConfirm" type="button" data-i18n="bid.confirm">Confermo</button>
             <button class="ghost compact" id="btnBidCancel" type="button" data-i18n="bid.cancel">Annulla</button>
+          </div>
+        </div>
+        <!-- Il Matto della Partita speciale: chi lo gioca sceglie quanto vale. -->
+        <div class="bid-panel matto-panel" id="mattoPanel" hidden>
+          <div class="bid-copy">
+            <span class="bid-title" data-i18n="matto.title">Il Matto vale come…</span>
+          </div>
+          <div class="bid-confirm">
+            <button class="primary compact" id="btnMattoJolly" type="button" data-i18n="matto.jolly">Jolly · prende</button>
+            <button class="primary compact" id="btnMattoFuga" type="button" data-i18n="matto.fuga">Fuga · non prende</button>
+            <button class="ghost compact" id="btnMattoCancel" type="button" data-i18n="bid.cancel">Annulla</button>
           </div>
         </div>
         <div class="hand-status" id="handStatus"></div>
@@ -337,6 +369,20 @@
   </div>
 </div>
 
+<!-- Partita speciale: le carte e i modificatori da usare, ognuno con la sua regola. -->
+<div class="overlay" id="specialOverlay" hidden>
+  <div class="dialog scrollable special-dialog" role="dialog" aria-modal="true" aria-labelledby="specialTitle">
+    <h2 id="specialTitle" data-i18n="special.title">Partita speciale</h2>
+    <h3 data-i18n="special.cards">Carte speciali</h3>
+    <p class="dialog-sub" data-i18n="special.cards_hint">Una copia per tipo, mescolata nel mazzo. Si giocano sempre, anche quando dovresti rispondere al seme.</p>
+    <div class="special-list" id="specialCards"></div>
+    <h3 data-i18n="special.mods">Modificatori</h3>
+    <p class="dialog-sub" data-i18n="special.mods_hint">Circa un round su tre ne ha uno, mai due insieme.</p>
+    <div class="special-list" id="specialMods"></div>
+    <button class="primary" id="btnCloseSpecial" type="button" data-i18n="special.done">Fatto</button>
+  </div>
+</div>
+
 <div class="overlay" id="rulesOverlay" hidden>
   <div class="dialog wide-dialog scrollable">
     <h2 data-i18n="rules.title">Le regole</h2>
@@ -379,6 +425,24 @@
       <p><b>Partita veloce:</b> 10 round (7→1 più i tre speciali).<br>
          <b>Partita lunga:</b> 20 round (la veloce, poi la risalita 1→7 e di nuovo i tre speciali).</p>
       <p>Vince chi ha più punti alla fine.</p>
+
+      <h3>Partita speciale</h3>
+      <p>Si gioca contro i bot, con le regole di sempre più quello che scegli nella lobby.</p>
+      <p><b>Carte speciali</b>, una per tipo, mescolate nel mazzo. Si possono giocare sempre, anche
+      quando dovresti rispondere al seme: il seme da seguire lo decide la prima carta normale.</p>
+      <ul>
+        <li><b>Jolly ★</b> — prende la presa. Se ne escono due, vince il primo.</li>
+        <li><b>Fuga ○</b> — non prende mai. Una presa fatta solo di Fughe va a chi l'ha aperta.</li>
+        <li><b>Matto ◐</b> — quando lo giochi scegli tu: vale come Jolly o come Fuga.</li>
+      </ul>
+      <p><b>Modificatori</b>: circa un round su tre ne ha uno, mai due insieme. Lo vedi in alto e al centro del tavolo.</p>
+      <ul>
+        <li><b>Briscola diversa</b> — per quel round la briscola è picche, quadri o fiori.</li>
+        <li><b>Doppia posta</b> — chi centra la dichiarazione prende il doppio dei punti.</li>
+        <li><b>Senza impiccato</b> — chi chiude il giro può dichiarare quello che vuole.</li>
+        <li><b>Prima e ultima presa</b> — valgono 5 punti in più l'una, ma solo a chi centra la dichiarazione.</li>
+        <li><b>Dichiarazioni coperte</b> — quelle degli altri si scoprono a fine round, e chi chiude il giro dichiara quello che vuole.</li>
+      </ul>
     </div>
     <button class="primary" id="btnCloseRules" type="button" data-i18n="rules.close">Chiudi</button>
   </div>
