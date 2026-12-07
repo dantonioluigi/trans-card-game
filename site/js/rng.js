@@ -3,7 +3,8 @@
  * Servono a Partita speciale, campagna e sfida del giorno per distribuire le
  * stesse carte a tutti, per esempio partendo dalla data. Si passano al motore
  * come gameOptions.random, che lo usa solo per mescolare il mazzo: i bot
- * restano liberi (Math.random), il seme decide solo le carte.
+ * restano liberi (Math.random), il seme decide solo le carte. Solo i rompicapo
+ * della campagna fissano anche i bot, con un secondo generatore (Table.botRandom).
  */
 
 /** Un seme a 32 bit da un testo qualunque, per esempio "2026-12-05" (FNV-1a). */

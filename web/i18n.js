@@ -128,6 +128,23 @@
     "camp.chapters": [null, "Chapters"],
     "camp.play": ["Gioca", "Play"],
     "camp.prize": ["Premio", "Prize"],
+    "camp.note_task_one": [
+      "La carta del compito ti arriva sempre in mano, e al tavolo è evidenziata: {cards}.",
+      "The task card is always dealt to you, and it is highlighted at the table: {cards}.",
+    ],
+    "camp.note_task_many": [
+      "Le carte del compito ti arrivano sempre in mano, e al tavolo sono evidenziate: {cards}.",
+      "The task cards are always dealt to you, and they are highlighted at the table: {cards}.",
+    ],
+    "camp.note_marked_one": ["La carta del compito è evidenziata al tavolo: {cards}.", "The task card is highlighted at the table: {cards}."],
+    "camp.note_marked_many": ["Le carte del compito sono evidenziate al tavolo: {cards}.", "The task cards are highlighted at the table: {cards}."],
+    "camp.note_special": ["Ti arriva sempre in mano: {card}, che {desc}.", "Always dealt to you: the {card}, which {desc}."],
+    "camp.note_specials": ["Carte speciali nel mazzo: {cards}.", "Special cards in the deck: {cards}."],
+    "camp.note_mods": ["Modificatori: {mods}.", "Modifiers: {mods}."],
+    "camp.note_puzzle": [
+      "Mano preparata: a ogni tentativo le stesse carte, e i maestri rispondono sempre allo stesso modo. Riprova finché non trovi la strada.",
+      "Prepared hand: every attempt deals the same cards, and the masters always reply the same way. Try again until you find the way.",
+    ],
     "camp.unlock_confirm": [
       "Sbloccare tutta la campagna per provarla? Missioni, stelle e premi risulteranno fatti su questo dispositivo.",
       "Unlock the whole campaign for testing? Missions, stars and rewards will show as done on this device.",
@@ -154,6 +171,7 @@
     "card.back": ["Carta coperta", "Face-down card"],
     "card.special": ["{name}: {desc}", "{name}: {desc}"],
     "card.special_as": ["{name}, giocato come {as}", "{name}, played as {as}"],
+    "card.task": ["{name}, carta del compito", "{name}, task card"],
     "card.jolly": ["Jolly", "Joker"],
     "card.jolly_desc": ["prende la presa", "takes the trick"],
     "card.fuga": ["Fuga", "Escape"],

@@ -159,18 +159,26 @@
     const special = specialOf(code);
     if (special) return specialEl(code, special, classes, as);
     const { rank, suit } = parseCode(code);
+    const task = isTaskCard(code);
     const el = document.createElement("div");
-    el.className = "card " + (RED.has(suit) ? "red " : "") + classes;
+    el.className = "card " + (RED.has(suit) ? "red " : "") + (task ? "task " : "") + classes;
     el.dataset.card = code;
     el.dataset.suit = suit; // per lo stile "quattro colori"
     el.setAttribute("role", "img");
-    el.setAttribute("aria-label", cardName(rank, suit));
+    el.setAttribute("aria-label", task ? t("card.task", { name: cardName(rank, suit) }) : cardName(rank, suit));
     const symbol = SUITS[suit] || "?";
     el.innerHTML =
       `<span class="corner"><span>${rank}</span><span>${symbol}</span></span>` +
       `<span class="pip-big">${symbol}</span>` +
-      `<span class="corner br"><span>${rank}</span><span>${symbol}</span></span>`;
+      `<span class="corner br"><span>${rank}</span><span>${symbol}</span></span>` +
+      (task ? '<span class="task-mark" aria-hidden="true">★</span>' : "");
     return el;
+  }
+
+  /** Nella campagna, le carte del compito della missione: si vedono in mano e sul tavolo. */
+  function isTaskCard(code) {
+    const mission = runMission();
+    return !!(mission && Array.isArray(mission.marked) && mission.marked.includes(code));
   }
 
   function specialEl(code, kind, classes, as) {
@@ -1637,13 +1645,17 @@
       const won = C.REWARDS.filter((r) => r.unlock.chapter === chapter.id);
       const items = won.map((r) => lookName(r.kind, r.value));
       const felt = won.find((r) => r.kind === "felt");
+      const cards = won.find((r) => r.kind === "cards");
+      const art = felt ? ` data-felt="${escapeHtml(felt.value)}"` : cards ? ` data-cards="${escapeHtml(cards.value)}"` : "";
       const prize = document.createElement("div");
-      prize.className = "camp-prize" + (C.chapterDone(progress, chapter.id) ? " got" : "");
+      // Gia' tuo anche se il premio l'avevi vinto con la prima campagna.
+      const got = won.length ? won.every((r) => C.rewardUnlocked(progress, r)) : C.chapterDone(progress, chapter.id);
+      prize.className = "camp-prize" + (got ? " got" : "");
       prize.style.left = points[missions.length].x + "%";
       prize.style.top = points[missions.length].y + "%";
       prize.title = t("camp.chapter_reward", { items: items.join(", ") });
       prize.innerHTML =
-        `<span class="prize-art"${felt ? ` data-felt="${escapeHtml(felt.value)}"` : ""}><span></span></span>` +
+        `<span class="prize-art"${art}><span></span></span>` +
         `<span class="eyebrow">${escapeHtml(t("camp.prize"))}</span>` +
         `<span class="prize-name">${items.map(escapeHtml).join("<br>")}</span>`;
       path.appendChild(prize);
@@ -1653,9 +1665,12 @@
       const tab = document.createElement("button");
       tab.type = "button";
       tab.className = (current ? "active" : "") + (open ? "" : " locked");
-      // Il numero sparisce sul telefono in orizzontale: li' le schede stanno nella
-      // riga del titolo e lo spazio e' poco.
-      tab.innerHTML = `<span class="tab-n">${ci + 1} · </span>${escapeHtml(L(chapter.title))}`;
+      // Sul telefono in orizzontale le schede stanno nella riga del titolo: li' i
+      // capitoli non aperti mostrano solo il numero (il nome intero resta per chi
+      // usa un lettore di schermo, e nel titolo sopra il sentiero).
+      tab.innerHTML = `<span class="tab-n">${ci + 1}</span><span class="tab-t"> · ${escapeHtml(L(chapter.title))}</span>`;
+      tab.setAttribute("aria-label", t("camp.chapter", { n: ci + 1, title: L(chapter.title) }));
+      tab.title = L(chapter.title);
       tab.setAttribute("aria-pressed", String(current));
       tab.onclick = () => {
         app.campChapter = chapter.id;
@@ -1741,9 +1756,52 @@
     $("missionMeta").textContent =
       t("camp.format", { rounds, players: mission.opponents.length + 1 }) + " · " +
       t("camp.opponents", { names: mission.opponents.map(([name, level]) => `${name} (${levelLabel(level)})`).join(", ") });
+    const notes = missionNotes(mission);
+    const list = $("missionNotes");
+    list.innerHTML = "";
+    for (const note of notes) {
+      const li = document.createElement("li");
+      li.textContent = note;
+      list.appendChild(li);
+    }
+    list.hidden = notes.length === 0;
     fillGoals($("missionGoal"), [[mission.goal.text, !!(saved && saved.done)]]);
     fillGoals($("missionStars"), mission.stars.map((star, i) => [star.text, !!(saved && saved.stars[i])]));
     $("missionOverlay").hidden = false;
+  }
+
+  /** Quello che cambia al tavolo: carte del compito, carte speciali, modificatori, mani preparate. */
+  function missionNotes(mission) {
+    const notes = [];
+    const mine = Array.isArray(mission.mine) ? mission.mine : [];
+    const marked = Array.isArray(mission.marked) ? mission.marked : [];
+    const names = (codes) => codes.map((code) => {
+      const { rank, suit } = parseCode(code);
+      return cardName(rank, suit);
+    }).join(", ");
+    const task = marked.filter((code) => mine.includes(code));
+    if (task.length) notes.push(t(task.length > 1 ? "camp.note_task_many" : "camp.note_task_one", { cards: names(task) }));
+    const shown = marked.filter((code) => !mine.includes(code));
+    if (shown.length) notes.push(t(shown.length > 1 ? "camp.note_marked_many" : "camp.note_marked_one", { cards: names(shown) }));
+    for (const code of mine) {
+      const kind = specialOf(code);
+      if (kind) notes.push(t("camp.note_special", { card: t(SPECIAL_TEXT[kind][0]), desc: t(SPECIAL_TEXT[kind][1]) }));
+    }
+    const inDeck = Object.keys(mission.specials || {})
+      .filter((kind) => Object.hasOwn(SPECIAL_TEXT, kind) && !mine.some((code) => specialOf(code) === kind));
+    if (inDeck.length) notes.push(t("camp.note_specials", { cards: inDeck.map((kind) => t(SPECIAL_TEXT[kind][0])).join(", ") }));
+    const mods = [...new Set((mission.modifiers || []).filter((id) => modifierText(id)))];
+    if (mods.length) {
+      notes.push(t("camp.note_mods", {
+        mods: mods.map((id) => {
+          const name = t(modifierText(id)[0]);
+          const suit = modifierKind(id) === "trump" ? SUIT_KEYS[id.slice(6)] : null;
+          return suit ? `${name} (${t(suit)})` : name;
+        }).join(", "),
+      }));
+    }
+    if (mission.puzzle) notes.push(t("camp.note_puzzle"));
+    return notes;
   }
 
   function closeMission() {

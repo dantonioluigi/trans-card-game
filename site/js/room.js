@@ -103,6 +103,10 @@ export class Table {
     // il tavolo nella pagina (localTable); online resta null e la partita e'
     // quella classica, identica al server Python.
     this.special = null;
+    // I rompicapo della campagna: i bot scelgono con un generatore fisso, cosi' a
+    // ogni tentativo rispondono alle stesse mosse allo stesso modo. Altrove null:
+    // i bot usano Math.random.
+    this.botRandom = null;
     this.hostId = null;
     this.chat = [];
     this.banned = new Set(); // id di chi l'host ha escluso: non rientra
@@ -507,7 +511,9 @@ export class Table {
       const now = game.currentActor();
       if (now === null || !this.playsItself(this.seats[now])) return;
       try {
-        bots.act(game, now);
+        // Il generatore fisso vale solo per i bot: chi e' uscito e gioca in automatico
+        // non deve spostare le risposte dei bot.
+        bots.act(game, now, this.botRandom && this.seats[now].isBot ? this.botRandom : Math.random);
       } catch (err) {
         return;
       }

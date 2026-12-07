@@ -56,23 +56,30 @@ di carte: *Da solo* (la campagna e una partita libera contro i bot, scegliendo b
 durata dalla lobby, anche senza rete) e *Con gli amici* (crea un tavolo, oppure entra con
 un codice).
 
-**Campagna.** Dalla home si gioca anche da soli: tre capitoli da quattro missioni
-contro bot con un nome (il circolo, il torneo, i maestri), tutte sul dispositivo e senza
-rete. Alcune sono partite intere, altre sfide di pochi round scelti, come tre round BUIO
-di fila. Ogni missione ha un obiettivo, che vale una stella, e due obiettivi bonus, per
-altre due stelle (36 in tutto). Un capitolo si apre finendo quello prima. Capitoli e
-stelle sbloccano i premi: **titoli** sotto il nome e **tavoli colorati**, che vedono anche
-gli altri giocatori (il tavolo è quello di chi lo crea), e **stili delle carte** (quattro
-colori, antiche, d'oro), solo per te; si scelgono con *Personalizza*, in alto accanto a
-*Regole* (in home e nella campagna). Per provare i premi senza giocare tutto: sette tocchi
-sul titolo *Campagna* e una conferma sbloccano tutto su quel dispositivo (rifatto, si
-riparte da zero).
-Missioni, obiettivi e premi stanno in `site/js/campaign.js`. La difficoltà è tarata
-facendo giocare le missioni a un bot esperto al posto tuo, che però non mira all'obiettivo:
-gli riesce in media una volta su due nel primo capitolo e circa una su quattro negli altri
-due (la partita lunga finale una su dieci); le stelle bonus molto più di rado. I premi viaggiano come
-campi in più (`look`, solo id da `site/js/looks.js`): le versioni vecchie li ignorano e
-giocano lo stesso, quindi `PROTOCOL` non cambia.
+**Campagna.** Dalla home si gioca anche da soli: trenta missioni in cinque capitoli
+contro bot con un nome, tutte sul dispositivo e senza rete. Ogni capitolo porta una cosa
+nuova: *il circolo* le basi, *il torneo* i round speciali, *i compiti* le carte da
+prendere o da lasciare (la carta del compito arriva sempre in mano e al tavolo ha un
+sigillo), *il tavolo matto* Jolly, Fuga, Matto e i modificatori, *i maestri* quattro
+rompicapo con la mano preparata (a ogni tentativo stesse carte e stesse risposte dei bot),
+la risalita e il gran finale. Ogni missione ha un obiettivo, che vale una stella, e due
+obiettivi bonus, per altre due stelle (90 in tutto). Un capitolo si apre finendo quello
+prima. Capitoli e stelle sbloccano i premi: **titoli** sotto il nome e **tavoli colorati**,
+che vedono anche gli altri giocatori (il tavolo è quello di chi lo crea), e **stili delle
+carte** (quattro colori, antiche, d'oro), solo per te; si scelgono con *Personalizza*, in
+alto accanto a *Regole* (in home e nella campagna). Per provare i premi senza giocare
+tutto: sette tocchi sul titolo *Campagna* e una conferma sbloccano tutto su quel
+dispositivo (rifatto, si riparte da zero). Chi giocava la prima campagna (tre capitoli da
+quattro missioni) non perde niente: le dodici missioni tengono il loro id, e i premi vinti
+con le regole di allora restano.
+Missioni, obiettivi e premi stanno in `site/js/campaign.js`. La difficoltà è tarata con
+`site/tools/campaign-sim.mjs`, che fa giocare ogni missione al posto tuo a bot di tre
+livelli: per il più bravo nessuna stella bonus scende sotto il 5-10%. I semi dei rompicapo
+li sceglie `site/tools/campaign-puzzles.mjs`, che risolve la mano mossa per mossa: per caso
+l'obiettivo non riesce quasi mai, chi gioca bene lo prende al primo colpo almeno una volta
+su dieci, e per le stelle bisogna riprovare. I premi viaggiano come campi in più (`look`,
+solo id da `site/js/looks.js`): le versioni vecchie li ignorano e giocano lo stesso,
+quindi `PROTOCOL` non cambia.
 
 **Chi arriva tardi.** Per iniziare servono almeno due giocatori, quindi spesso si
 parte con dei bot. Chi entra col codice a partita già cominciata **prende il posto

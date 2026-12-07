@@ -70,8 +70,13 @@ def test_le_segnalazioni_vanno_al_contatto_dell_informativa():
 def test_la_campagna_si_gioca_senza_rete():
     # L'informativa dice che le missioni non usano la rete: il modulo della campagna
     # parla solo col tavolo nella pagina (room.js), mai col broker o con PeerJS.
+    # rng.js (mani dei rompicapo) e tasks.js (compiti) sono solo calcoli.
     source = (ROOT / "site" / "js" / "campaign.js").read_text(encoding="utf-8")
     imports = set(re.findall(r'from "\./([a-z0-9-]+)\.js"', source))
-    assert imports <= {"engine", "looks", "room"}, imports
+    assert imports <= {"engine", "looks", "room", "rng", "tasks"}, imports
+    for helper in ("rng", "tasks"):
+        code = (ROOT / "site" / "js" / f"{helper}.js").read_text(encoding="utf-8")
+        assert "import" not in code.replace('import { rankOf } from "./engine.js";', ""), helper
+        assert "fetch(" not in code and "WebSocket" not in code and "Peer" not in code, helper
     assert "Peer" not in source and "fetch(" not in source and "WebSocket" not in source
     assert "La campagna e la" in PAGE and "The campaign and the" in PAGE

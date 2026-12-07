@@ -432,12 +432,13 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
 
 {
   campaignModule = await import("../js/campaign.js"); // mette window.TRANS_CAMPAIGN
-  const { MISSIONS } = campaignModule;
-  // Primo capitolo gia' finito con tutte le stelle: 12 stelle, premi da indossare.
+  // Chi arriva dalla prima campagna (progressi v1): il primo capitolo di allora finito
+  // con tutte le stelle. Le missioni ora stanno in capitoli diversi, ma stelle e premi
+  // di allora restano.
   localStore.set("trans.campaign", JSON.stringify({
     v: 1,
-    missions: Object.fromEntries(MISSIONS.filter((m) => m.chapter === "circolo")
-      .map((m) => [m.id, { done: true, stars: [true, true], best: 50, tries: 1 }])),
+    missions: Object.fromEntries(["prima-mano", "zero", "al-buio", "partita-circolo"]
+      .map((id) => [id, { done: true, stars: [true, true], best: 50, tries: 1 }])),
   }));
   localStore.delete("trans.look");
   loc.hash = "";
@@ -445,15 +446,16 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   await sleep(10);
   check(prop("campaignPanel", "hidden") === false, "in home manca il pannello della campagna");
   check(prop("btnStyle", "hidden") === false, "in home manca Personalizza in alto");
-  check(String(prop("campaignMini", "textContent")).startsWith("4/12"), `avanzamento in home: ${prop("campaignMini", "textContent")}`);
+  check(String(prop("campaignMini", "textContent")).startsWith("4/30 missioni · 12/90"), `avanzamento in home: ${prop("campaignMini", "textContent")}`);
 
   created.length = 0;
   click("btnCampaign");
   check(prop("screenCampaign", "hidden") === false && prop("screenHome", "hidden") === true, "«Apri la campagna» non apre la campagna");
   const isCard = (s) => typeof s.className === "string" && s.className.split(" ")[0] === "camp-mission";
   const cards = created.filter(isCard);
-  check(cards.length === 12, `missioni nella schermata: ${cards.length}`);
-  check(cards.filter((c) => c.disabled === true).length === 4, "con il primo capitolo finito dovrebbe restare chiuso solo il terzo");
+  check(cards.length === 30, `missioni nella schermata: ${cards.length}`);
+  // Aperti il circolo e il torneo (dove ora sta "Al buio", gia' vinta); chiusi gli altri tre.
+  check(cards.filter((c) => c.disabled === true).length === 18, "capitoli aperti sbagliati per chi arriva dalla prima campagna");
 
   // Personalizza: solo i premi sbloccati, e quello scelto si applica subito.
   const pick = (text) => {
@@ -480,7 +482,7 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
         "la missione non apre il suo riquadro");
   click("btnMissionStart");
   check(await until(() => prop("screenGame", "hidden") === false), "la missione non parte");
-  check(String(prop("chipRoom", "textContent")).startsWith("🎯 Prendi al massimo 3 prese"), `obiettivo in alto: ${prop("chipRoom", "textContent")}`);
+  check(String(prop("chipRoom", "textContent")).startsWith("🎯 Prendi al massimo 4 prese"), `obiettivo in alto: ${prop("chipRoom", "textContent")}`);
   check(rootStore.dataset.felt === "notte", "nella missione il tavolo non ha il colore scelto");
   check(prop("btnStyle", "hidden") === true, "durante la partita Personalizza occupa la barra in alto");
   const table = campaignLink.table;
@@ -540,7 +542,31 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   globalThis.confirm = () => true;
   tap(7);
   check(stars() === campaignModule.STAR_TOTAL, "sette tocchi e conferma non sbloccano tutto");
-  check(String(prop("campaignMini", "textContent")).startsWith("12/12"), "dopo lo sblocco la home mostra ancora i vecchi progressi");
+  check(String(prop("campaignMini", "textContent")).startsWith("30/30"), "dopo lo sblocco la home mostra ancora i vecchi progressi");
+
+  // Una missione dei compiti: le note nella scheda, e in mano le carte del compito col sigillo.
+  created.length = 0;
+  renderCampaignAgain();
+  const tasks = created.filter((s) => typeof s.className === "string" && s.className.startsWith("camp-mission"))
+    .find((c) => String(c.innerHTML).includes("Due compiti"));
+  tasks.onclick();
+  check(prop("missionOverlay", "hidden") === false && prop("missionNotes", "hidden") === false, "la scheda dei compiti non ha le note");
+  const notes = created.filter((s) => s.textContent && String(s.textContent).startsWith("Le carte del compito ti arrivano"));
+  check(notes.length === 1 && notes[0].textContent.includes("Asso di picche, Donna di picche"),
+        `nota delle carte del compito: ${notes.map((n) => n.textContent)}`);
+  created.length = 0;
+  click("btnMissionStart");
+  check(await until(() => prop("screenGame", "hidden") === false), "la missione dei compiti non parte");
+  check(await until(() => created.some((s) => s.dataset && s.dataset.card === "AS")), "in mano non compare l'Asso di picche");
+  const marked = created.filter((s) => s.dataset && ["AS", "QS"].includes(s.dataset.card));
+  check(marked.length >= 2 && marked.every((s) => s.className.split(" ").includes("task") && String(s.innerHTML).includes("task-mark")),
+        "le carte del compito in mano non hanno il sigillo");
+  check(marked.some((s) => s["attr:aria-label"] === "Asso di picche, carta del compito"), "il lettore di schermo non dice che e' la carta del compito");
+  const others = created.filter((s) => s.dataset && /^[2-9JQKA1]/.test(s.dataset.card || "") && !["AS", "QS"].includes(s.dataset.card));
+  check(others.length > 0 && others.every((s) => !s.className.split(" ").includes("task")), "il sigillo finisce anche su carte che non sono del compito");
+  click("btnLeave");
+  check(prop("screenCampaign", "hidden") === false, "«Esci» dai compiti non torna alla campagna");
+
   tap(7);
   check(stars() === 0 && !localStore.get("trans.look")?.includes("quattro"), "con tutto sbloccato il gesto non riparte da zero");
 }

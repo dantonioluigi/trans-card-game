@@ -574,6 +574,16 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 .trick .card.winning, .last-trick-cards .card.winning {
   box-shadow: 0 0 0 3px var(--gold), 0 0 22px rgba(227, 195, 119, .55);
 }
+/* La carta del compito (campagna): un sigillo sul bordo in alto, in mano e sul tavolo.
+   In mezzo, perche' in mano le carte si coprono ai lati. */
+.card .task-mark {
+  position: absolute; top: calc(var(--cw, 62px) * -.14); left: 50%; transform: translateX(-50%);
+  width: calc(var(--cw, 62px) * .36); height: calc(var(--cw, 62px) * .36); border-radius: 50%;
+  display: grid; place-items: center; z-index: 1;
+  font-family: var(--font); font-size: calc(var(--cw, 62px) * .2); line-height: 1; color: #fff2c4;
+  background: radial-gradient(circle at 35% 30%, #b2343f, #6e1420);
+  box-shadow: 0 0 0 1.5px var(--gold), 0 2px 5px rgba(0, 0, 0, .45);
+}
 @keyframes drop {
   from { opacity: 0; transform: translate(-50%, -75%) scale(.85) rotate(var(--rot, 0deg)); }
   to   { opacity: 1; }
@@ -951,6 +961,8 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   background: radial-gradient(70% 70% at 50% 45%, var(--room, #173d2e) 0%, transparent 75%);
 }
 .campaign[data-chapter="torneo"] { --room: #4a1a26; }
+.campaign[data-chapter="compiti"] { --room: #1c3450; }
+.campaign[data-chapter="matto"] { --room: #3b2148; }
 .campaign[data-chapter="maestri"] { --room: #3a3220; }
 .campaign > * { max-width: 960px; margin-left: auto; margin-right: auto; }
 
@@ -1032,6 +1044,15 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   box-shadow: inset 0 0 0 1px rgba(227, 195, 119, .35);
 }
 .camp-prize.got .prize-art { box-shadow: 0 0 0 2px var(--gold), 0 0 22px rgba(227, 195, 119, .45); }
+/* Quando il premio e' uno stile delle carte: una carta in piedi, come nell'elenco dei premi. */
+.prize-art[data-cards] {
+  width: calc(var(--disc) * .72); padding: 0; border-radius: 5px;
+  background: linear-gradient(160deg, var(--ivory), var(--card-face));
+}
+.prize-art[data-cards] span { background: none; box-shadow: none; }
+.prize-art[data-cards="quattro"] { background: linear-gradient(90deg, #1b1b1b 0 25%, #b8332c 25% 50%, #1d5fc4 50% 75%, #17803d 75%); }
+.prize-art[data-cards="antiche"] { background: linear-gradient(160deg, #f8eed6, #e6d3a8); }
+.prize-art[data-cards="oro"] { background: var(--foil); }
 .camp-prize .eyebrow { margin-top: .3rem; }
 .prize-name { font-size: .75rem; line-height: 1.2; color: var(--ink-soft); }
 
@@ -1097,6 +1118,12 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   color: var(--gold); font-size: .72rem; text-transform: uppercase; letter-spacing: .16em;
   margin: .7rem 0 .25rem; text-align: left;
 }
+/* Quello che cambia al tavolo: un filo d'oro a sinistra, come una nota a margine. */
+.mission-notes {
+  list-style: none; margin: 0 0 .3rem; padding: .1rem 0 .1rem .7rem; text-align: left;
+  border-left: 2px solid var(--gold-dim); font-size: .82rem; color: var(--ink-soft);
+}
+.mission-notes li { padding: .1rem 0; }
 .mission-goals { list-style: none; padding: 0; margin: 0 0 .4rem; text-align: left; font-size: .9rem; color: var(--ink-soft); }
 .mission-goals li { padding: .15rem 0; }
 .mission-goals li.done { color: var(--gold); font-weight: 600; }
@@ -1302,10 +1329,18 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .topbar-actions .ghost { min-height: 34px; padding: .35rem .55rem; font-size: .75rem; white-space: nowrap; }
   .topbar-info { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; }
   .hand .card + .card { margin-left: calc(var(--cw) * -.2); }
-  .camp-path { height: 190px; --disc: 40px; }
+  /* Sei missioni e il premio in poco spazio: le due file si allontanano, se no i
+     titoli di sopra finiscono sotto i medaglioni di sotto; e la prima e l'ultima
+     si staccano dai bordi, se no i nomi lunghi escono dallo schermo. */
+  .camp-path { height: 330px; margin: .5rem 14px .3rem; --disc: 40px; }
   .camp-mission.now { --disc: 46px; }
   .camp-mission, .camp-prize { width: 84px; margin-left: -42px; }
   .camp-mission .m-title { font-size: .7rem; }
+  .camp-prize { --disc: 34px; }
+  .camp-prize .eyebrow { margin-top: .15rem; }
+  .prize-art { width: 46px; padding: 4px; border-radius: 8px; }
+  .prize-name { font-size: .68rem; }
+  .camp-tabs button:not(.active) .tab-t { display: none; }
   .camp-head h2 { font-size: 1.2rem; }
   .back-btn span { display: none; }
   .lobby-body { grid-template-columns: minmax(0, 1fr); }
@@ -1496,12 +1531,14 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .prize-name { font-size: .6rem; }
   .camp-tabs { padding: 2px; }
   .camp-tabs button { min-height: 28px; padding: 0 .55rem; font-size: .66rem; }
-  .camp-tabs .tab-n { display: none; }
+  .camp-tabs button:not(.active) .tab-t { display: none; }
 
   .mission-sheet { grid-template-columns: 104px minmax(0, 1fr); gap: .8rem; }
   .medal { width: 56px; height: 56px; font-size: 1.5rem; }
   .mission-main h2 { font-size: 1.2rem; }
   .mission-sheet .dialog-sub { font-size: .78rem; margin-bottom: .3rem; }
+  .mission-notes { font-size: .7rem; padding-left: .5rem; }
+  .mission-notes li { padding: 0; }
   .mission-meta { font-size: .68rem; }
   #missionOverlay h3, #styleOverlay h3 { margin: .35rem 0 .1rem; font-size: .6rem; }
   .mission-goals { font-size: .8rem; }
@@ -1692,6 +1729,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 [data-mode="office"] .card.special .sp-as,
 [data-mode="office"] .card.special .sp-as-F { background: var(--accent-soft); color: var(--ink); box-shadow: none; }
 [data-mode="office"] .hand .card.picked { transform: translateY(-8px); box-shadow: 0 0 0 2px var(--gold); }
+[data-mode="office"] .card .task-mark { background: var(--gold); color: var(--accent-ink); box-shadow: none; }
 [data-mode="office"] .table-center .mod-line,
 [data-mode="office"] .table-center .mod-rule { color: var(--ink-dim); }
 [data-mode="office"] .player-seat .bid-badge.covered { border-style: dashed; }
