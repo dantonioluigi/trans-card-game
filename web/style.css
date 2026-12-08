@@ -163,6 +163,9 @@ h1, h2 { font-family: var(--font-display); }
   box-shadow: 0 4px 10px rgba(0, 0, 0, .35);
   max-width: 40vw; overflow: hidden; text-overflow: ellipsis;
 }
+/* L'obiettivo si tocca per vedere come sta andando: e' un pulsante, ma uguale al cartellino. */
+button.chip { line-height: inherit; text-align: left; }
+button.chip.goal:hover { box-shadow: 0 0 0 2px var(--gold-dim), 0 4px 10px rgba(0, 0, 0, .35); }
 
 /* Il pulsante delle lingue: la lingua in uso e' quella accesa. */
 .lang .l-it, .lang .l-en { opacity: .55; }
@@ -772,7 +775,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .table-center .mod-line { margin: 0 auto; max-width: 40vw; white-space: normal; font-size: .64rem; letter-spacing: .1em; }
   .hand-status .mod-hint { display: inline; }
   .hand-status .cards-hint { display: none; }
-  #chipRoom.spare:not(.goal) { display: none; }
+  #chipRoom.spare { display: none; }
   #chipMod { max-width: none; }
   /* La scelta del Matto su una riga sola: un pannello alto schiaccia il panno. */
   .matto-panel .bid-confirm { flex-wrap: nowrap; justify-content: center; gap: .35rem; }
@@ -1114,7 +1117,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 }
 .mission-main h2 { font-size: 1.8rem; margin-bottom: .3rem; }
 .mission-meta { font-size: .8rem; color: var(--ink-dim); margin: 0; line-height: 1.45; }
-#missionOverlay h3, #styleOverlay h3 {
+#missionOverlay h3, #styleOverlay h3, #goalsOverlay h3 {
   color: var(--gold); font-size: .72rem; text-transform: uppercase; letter-spacing: .16em;
   margin: .7rem 0 .25rem; text-align: left;
 }
@@ -1133,6 +1136,12 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 
 .result-sheet { text-align: center; }
 .result-sheet .mission-goals { width: fit-content; max-width: 100%; margin: 0 auto .5rem; }
+/* In missione: obiettivo e stelle come nell'esito, ma mentre si gioca. */
+.goals-sheet { text-align: center; }
+.goals-sheet .eyebrow { display: block; }
+.goals-sheet .mission-goals { width: fit-content; max-width: 100%; margin: 0 auto .3rem; }
+#goalsOverlay h3 { text-align: center; }
+#goalsNote { font-size: .8rem; margin: .5rem 0 .8rem; }
 #campResultTitle { font-size: 2rem; }
 #campResultTitle.won {
   background: linear-gradient(135deg, #c4912b 0%, #f2d67a 30%, #fff2ad 50%, #e3c377 70%, #b78722 100%);
@@ -1540,7 +1549,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .mission-notes { font-size: .7rem; padding-left: .5rem; }
   .mission-notes li { padding: 0; }
   .mission-meta { font-size: .68rem; }
-  #missionOverlay h3, #styleOverlay h3 { margin: .35rem 0 .1rem; font-size: .6rem; }
+  #missionOverlay h3, #styleOverlay h3, #goalsOverlay h3 { margin: .35rem 0 .1rem; font-size: .6rem; }
   .mission-goals { font-size: .8rem; }
   .mission-goals li { padding: .05rem 0; }
   .mission-sheet .end-actions { margin-top: .5rem; }

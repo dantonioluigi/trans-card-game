@@ -353,6 +353,10 @@
       if (app.run && msg.mission === app.run.mission) missionResult(msg);
       return;
     }
+    if (msg.type === "campaign_progress") {
+      if (app.run && msg.mission === app.run.mission) missionProgress(msg);
+      return;
+    }
     if (msg.type === "welcome") {
       app.playerId = msg.player_id;
       // Un host con codice vecchio non lo manda: allora non c'e' niente da presentare.
@@ -467,7 +471,9 @@
 
   function renderLobby(state) {
     $("chipRoom").textContent = tableChip(state);
-    $("chipRoom").classList.remove("goal", "spare");
+    $("chipRoom").classList.remove("spare");
+    $("chipRoom").hidden = false;
+    $("chipGoal").hidden = true;
     $("chipRound").textContent = tr(state.mode_label);
     $("chipTrump").innerHTML = th("chip.trump", { suitHtml: suitHtml("H") });
     $("chipMod").hidden = true;
@@ -666,11 +672,17 @@
     const g = state.game;
     const me = g.you;
 
-    // In missione al posto del codice del tavolo c'e' l'obiettivo, sempre davanti.
+    // In missione al posto del codice del tavolo c'e' l'obiettivo, sempre davanti:
+    // toccandolo si vede come stanno andando obiettivo e stelle.
     const mission = runMission();
-    $("chipRoom").textContent = mission ? "🎯 " + L(mission.goal.text) : tableChip(state);
-    $("chipRoom").title = mission ? L(mission.title) : "";
-    $("chipRoom").classList.toggle("goal", !!mission);
+    $("chipGoal").hidden = !mission;
+    $("chipRoom").hidden = !!mission;
+    if (mission) {
+      $("chipGoal").textContent = "🎯 " + L(mission.goal.text);
+      $("chipGoal").title = t("camp.goals_hint");
+    } else {
+      $("chipRoom").textContent = tableChip(state);
+    }
     setFelt(state.felt);
     $("chipRound").textContent = t("chip.round", {
       n: num(g.round.number), total: num(g.round.total), title: tr(g.round.title),
@@ -1815,8 +1827,9 @@
     $("missionOverlay").hidden = true;
     $("campResultOverlay").hidden = true;
     pendingMission = null;
+    closeGoals();
     if (app.link) app.link.close();
-    app.run = { mission: id, result: null };
+    app.run = { mission: id, result: null, live: null };
     app.state = null;
     app.wantConnection = false;
     const name = homeName() || app.name || t("camp.you");
@@ -1831,6 +1844,40 @@
         leaveMission();
       },
     });
+  }
+
+  /** A ogni round il tavolo della missione dice come stanno andando obiettivo e stelle. */
+  function missionProgress(msg) {
+    app.run.live = {
+      rounds: Number.isInteger(msg.rounds) ? msg.rounds : 0,
+      goal: msg.goal === true,
+      stars: Array.isArray(msg.stars) ? msg.stars.map((s) => s === true) : [],
+    };
+    if (!$("goalsOverlay").hidden) fillGoalsLive();
+  }
+
+  function openGoals() {
+    if (!runMission()) return;
+    fillGoalsLive();
+    $("goalsOverlay").hidden = false;
+  }
+
+  function closeGoals() {
+    $("goalsOverlay").hidden = true;
+  }
+
+  /** Obiettivo e stelle, segnati se finora riescono; prima della fine del primo round, nessuno. */
+  function fillGoalsLive() {
+    const C = camp();
+    const mission = runMission();
+    if (!C || !mission) return;
+    const live = app.run.live || { rounds: 0, goal: false, stars: [] };
+    const chapter = C.CHAPTERS.findIndex((c) => c.id === mission.chapter);
+    $("goalsChapter").textContent = t("camp.chapter", { n: chapter + 1, title: L(C.CHAPTERS[chapter].title) });
+    $("goalsTitle").textContent = L(mission.title);
+    fillGoals($("goalsGoal"), [[mission.goal.text, live.goal]]);
+    fillGoals($("goalsStars"), mission.stars.map((star, i) => [star.text, !!live.stars[i]]));
+    $("goalsNote").textContent = t(live.rounds > 0 ? "camp.goals_now" : "camp.goals_wait");
   }
 
   /** L'esito arriva dal tavolo della missione: si salva subito, poi si mostra. */
@@ -1912,6 +1959,7 @@
     app.run = null;
     app.state = null;
     $("campResultOverlay").hidden = true;
+    closeGoals();
     showCampaign();
   }
 
@@ -2087,6 +2135,9 @@
     $("btnLastTrick").onclick = () => { if (app.state && app.state.game) openLastTrick(app.state.game); };
     $("btnCloseLastTrick").onclick = closeLastTrick;
     $("lastTrickOverlay").onclick = (e) => { if (e.target === $("lastTrickOverlay")) closeLastTrick(); };
+    $("chipGoal").onclick = openGoals;
+    $("btnCloseGoals").onclick = closeGoals;
+    $("goalsOverlay").onclick = (e) => { if (e.target === $("goalsOverlay")) closeGoals(); };
     $("btnRules").onclick = () => { $("rulesOverlay").hidden = false; };
     $("btnCloseRules").onclick = () => { $("rulesOverlay").hidden = true; };
     $("rulesOverlay").onclick = (e) => { if (e.target === $("rulesOverlay")) $("rulesOverlay").hidden = true; };
@@ -2106,6 +2157,7 @@
         app.lastEscape = now;
         $("rulesOverlay").hidden = true;
         closeLastTrick();
+        closeGoals();
         closePlayer();
         closeMission();
         $("styleOverlay").hidden = true;

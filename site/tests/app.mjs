@@ -100,12 +100,14 @@ const deliver = (msg) => session.sink(msg);
 // La campagna, quando il test la carica: le missioni usano il loro tavolo vero.
 let campaignModule = null;
 let campaignLink = null;
+let campaignHandlers = null;
 let offlineLink = null;
 let offlineHandlers = null;
 
 window.TRANS_TRANSPORT = {
   create(handlers) {
     if (handlers.mission && campaignModule) {
+      campaignHandlers = handlers;
       campaignLink = campaignModule.campaignTable(handlers, handlers.mission);
       return campaignLink;
     }
@@ -482,7 +484,39 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
         "la missione non apre il suo riquadro");
   click("btnMissionStart");
   check(await until(() => prop("screenGame", "hidden") === false), "la missione non parte");
-  check(String(prop("chipRoom", "textContent")).startsWith("🎯 Prendi al massimo 4 prese"), `obiettivo in alto: ${prop("chipRoom", "textContent")}`);
+  check(String(prop("chipGoal", "textContent")).startsWith("🎯 Prendi al massimo 4 prese") && prop("chipGoal", "hidden") === false
+        && prop("chipRoom", "hidden") === true, `obiettivo in alto: ${prop("chipGoal", "textContent")}`);
+
+  // Toccando l'obiettivo: obiettivo e stelle, nessuno ancora riuscito prima della fine del primo round.
+  const goalsShown = () => created.filter((s) => typeof s.textContent === "string" && /^[★☆] /.test(s.textContent))
+    .map((s) => (s.className === "done" ? "+" : "-") + s.textContent.slice(2));
+  created.length = 0;
+  click("chipGoal");
+  check(prop("goalsOverlay", "hidden") === false && prop("goalsTitle", "textContent") === "Mani pulite",
+        "toccando l'obiettivo non si apre il riquadro della missione");
+  check(JSON.stringify(goalsShown()) === JSON.stringify(["-Prendi al massimo 4 prese in tutto", "-Prendine al massimo 2", "-Vinci la partita"]),
+        `obiettivo e stelle prima del primo round: ${goalsShown()}`);
+  check(String(prop("goalsNote", "textContent")).startsWith("Come stanno andando si vede dalla fine del primo round"),
+        `nota prima del primo round: ${prop("goalsNote", "textContent")}`);
+  // Il tavolo dice com'e' andata finora: il riquadro aperto si aggiorna.
+  created.length = 0;
+  campaignHandlers.onMessage({ type: "campaign_progress", mission: "mani-pulite", rounds: 1, goal: true, stars: [false, true] });
+  check(JSON.stringify(goalsShown()) === JSON.stringify(["+Prendi al massimo 4 prese in tutto", "-Prendine al massimo 2", "+Vinci la partita"]),
+        `obiettivo e stelle dopo un round: ${goalsShown()}`);
+  check(String(prop("goalsNote", "textContent")).startsWith("★ = riuscito se la partita finisse adesso"),
+        `nota dopo un round: ${prop("goalsNote", "textContent")}`);
+  created.length = 0;
+  campaignHandlers.onMessage({ type: "campaign_progress", mission: "zero", rounds: 2, goal: false, stars: [false, false] });
+  check(goalsShown().length === 0, "il riquadro prende lo stato di un'altra missione");
+  click("btnCloseGoals");
+  check(prop("goalsOverlay", "hidden") === true, "il riquadro degli obiettivi non si chiude");
+  click("chipGoal");
+  for (const fn of listeners.keydown || []) fn({ key: "Escape", preventDefault() {} });
+  check(prop("goalsOverlay", "hidden") === true, "Esc non chiude il riquadro degli obiettivi");
+  // Resta aperto mentre si gioca: lo aggiornano i messaggi veri del tavolo (si riparte da zero).
+  click("chipGoal");
+  campaignHandlers.onMessage({ type: "campaign_progress", mission: "mani-pulite", rounds: 0, goal: false, stars: [false, false] });
+  check(String(prop("goalsNote", "textContent")).startsWith("Come stanno andando"), "il riquadro non torna allo stato iniziale");
   check(rootStore.dataset.felt === "notte", "nella missione il tavolo non ha il colore scelto");
   check(prop("btnStyle", "hidden") === true, "durante la partita Personalizza occupa la barra in alto");
   const table = campaignLink.table;
@@ -506,9 +540,12 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
         "il titolo dell'esito non corrisponde a quello salvato");
   check(prop("btnCampNext", "hidden") === false, "dopo una missione aperta manca «Prossima missione»");
 
+  check(String(prop("goalsNote", "textContent")).startsWith("★ = riuscito"), "durante la missione il riquadro aperto non si aggiorna");
+
   click("btnCampBack");
   check(prop("screenCampaign", "hidden") === false && prop("campResultOverlay", "hidden") === true,
         "«Campagna» non riporta alla campagna");
+  check(prop("goalsOverlay", "hidden") === true, "fuori dalla missione resta aperto il riquadro degli obiettivi");
   check(!("felt" in rootStore.dataset), "fuori dal tavolo resta il colore del tavolo");
 
   // "Esci" durante una missione: si torna alla campagna, non alla home.
@@ -567,6 +604,15 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   click("btnLeave");
   check(prop("screenCampaign", "hidden") === false, "«Esci» dai compiti non torna alla campagna");
 
+  // Dalla missione alla lobby contro i bot, senza riaprire l'app: in alto niente obiettivo.
+  click("btnCampHome");
+  click("btnBots");
+  check(await until(() => prop("screenLobby", "hidden") === false), "dopo una missione la lobby contro i bot non si apre");
+  check(prop("chipRoom", "hidden") === false && prop("chipGoal", "hidden") === true,
+        "nella lobby dopo una missione resta in alto l'obiettivo");
+  click("btnLeave");
+  click("btnCampaign");
+
   tap(7);
   check(stars() === 0 && !localStore.get("trans.look")?.includes("quattro"), "con tutto sbloccato il gesto non riparte da zero");
 }
@@ -611,6 +657,7 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   offlineLink.send({ type: "start" });
   check(await until(() => prop("screenGame", "hidden") === false), "la partita offline non parte");
   check(prop("chipRoom", "textContent") === "Contro i bot", `in alto: ${prop("chipRoom", "textContent")}`);
+  check(prop("chipRoom", "hidden") === false && prop("chipGoal", "hidden") === true, "contro i bot in alto c'e' un obiettivo da missione");
 
   click("btnLeave");
   check(prop("screenHome", "hidden") === false, "«Esci» dalla partita offline non torna alla home");
@@ -653,6 +700,7 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   check(prop("screenGame", "hidden") === false && prop("specialOverlay", "hidden") === true,
         "a partita iniziata il riquadro delle scelte resta aperto");
   check(prop("chipRoom", "textContent") === "Partita speciale", `in alto in partita: ${prop("chipRoom", "textContent")}`);
+  check(prop("chipRoom", "hidden") === false && prop("chipGoal", "hidden") === true, "nella Partita speciale in alto c'e' un obiettivo da missione");
 
   // Un round a dichiarazioni coperte, con il Matto in mano a chi gioca.
   const game = table.game;

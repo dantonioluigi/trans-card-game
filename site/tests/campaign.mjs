@@ -8,7 +8,7 @@
 
 import {
   CARDS, CHAPTERS, MISSIONS, REWARDS, STAR_TOTAL, botSeed, campaignTable, chapterDone, chapterOpen, cleanEquipped,
-  completeProgress, controlledDeal, emptyProgress, equippable, evaluate, missionOpen, missionSetup, missionStars,
+  completeProgress, controlledDeal, emptyProgress, equippable, evaluate, missionOpen, missionProgress, missionSetup, missionStars,
   nextMission, parseProgress, recordResult, rewardUnlocked, summarize, totalStars, unlockedRewards,
 } from "../js/campaign.js";
 import { Game, MAX_PLAYERS, RoundKind, buildDeck, buildSchedule, customSchedule, fullDeck } from "../js/engine.js";
@@ -557,6 +557,33 @@ for (const [id, lines] of Object.entries(SOLUTIONS)) {
   check(mission.puzzle && lines.every((l) => l.plan.length === mission.schedule.length), `${id}: linee e round non tornano`);
 }
 
+/* -------------------------- in missione: come stanno andando obiettivo e stelle */
+
+{
+  // La donna nera: obiettivo "mai la presa con la Donna", stelle "almeno 2 centrate" e "vinci".
+  const m = byId("donna-nera");
+  const game = (results, history, scores) => ({
+    indexOf: (id) => (id === "me" ? 0 : -1),
+    players: scores.map((score) => ({ score })),
+    schedule: [{ cards: 6 }, { cards: 6 }, { cards: 6 }],
+    results: results.map(([bid, tricks, delta], i) => ({ roundNumber: i + 1, kind: RoundKind.NORMAL, rows: [{ bid, tricks, delta }] })),
+    history,
+  });
+  const queen = (round, winner) => ({ round, winner, plays: [{ card: "QS" }, { card: "2H" }, { card: "3H" }] });
+  const other = (round, winner) => ({ round, winner, plays: [{ card: "4C" }, { card: "5C" }, { card: "6C" }] });
+  // Prima della fine del primo round non risulta riuscito niente, nemmeno "mai la Donna".
+  check(same(missionProgress(m, game([], [other(0, 1)], [0, 0, 0]), "me"), { rounds: 0, goal: false, stars: [false, false] }),
+        "prima della fine del primo round qualcosa risulta gia' riuscito");
+  // La Donna presa nel round in corso non conta ancora; si vince con un round centrato.
+  check(same(missionProgress(m, game([[1, 1, 15]], [other(0, 0), queen(1, 0)], [15, 0, 1]), "me"),
+             { rounds: 1, goal: true, stars: [false, true] }),
+        "le prese del round in corso contano gia'");
+  // Presa in un round finito: obiettivo mancato, ma le stelle si vedono lo stesso.
+  check(same(missionProgress(m, game([[1, 1, 15], [0, 0, 10]], [queen(0, 0), other(1, 2)], [25, 3, 1]), "me"),
+             { rounds: 2, goal: false, stars: [true, true] }),
+        "nel riquadro le stelle dipendono dall'obiettivo, o la Donna di un round finito non conta");
+}
+
 /* ------------------------------------- ogni missione, giocata fino in fondo */
 
 for (const mission of MISSIONS) {
@@ -593,6 +620,10 @@ for (const mission of MISSIONS) {
   let guard = 0;
   let missing = 0;
   let round = -1;
+  let wrongProgress = 0;
+  const progress = () => inbox.filter((m) => m.type === "campaign_progress");
+  check(same(progress()[0], { type: "campaign_progress", mission: mission.id, rounds: 0, goal: false, stars: mission.stars.map(() => false) }),
+        `${where}: all'inizio il riquadro degli obiettivi non parte da zero`);
   while (!table.game.isOver) {
     if (++guard > 5000) throw new Error(`${where}: la partita non finisce`);
     const game = table.game;
@@ -602,13 +633,25 @@ for (const mission of MISSIONS) {
       const hand = game.players[0].hand;
       missing += (mission.mine || []).slice(0, hand.length).filter((c) => !hand.includes(c)).length;
     }
-    if (game.phase === "round_over") { link.send({ type: "next_round" }); continue; }
+    if (game.phase === "round_over") {
+      // A fine round il riquadro degli obiettivi dice come andrebbe se finisse qui.
+      const s = summarize(game, me);
+      const last = progress().at(-1);
+      if (!last || !same([last.rounds, last.goal, last.stars], [game.results.length, !!mission.goal.test(s), mission.stars.map((x) => !!x.test(s))])) {
+        wrongProgress++;
+      }
+      link.send({ type: "next_round" });
+      continue;
+    }
     const i = game.currentActor();
     // Anche al posto di chi gioca: e' un test, non una partita.
     bots.act(game, i, i > 0 && table.botRandom ? table.botRandom : Math.random);
     table.broadcast();
   }
   check(missing === 0, `${where}: ${missing} volte mancava in mano una carta che ti spetta`);
+  check(wrongProgress === 0, `${where}: ${wrongProgress} volte a fine round il riquadro degli obiettivi era sbagliato`);
+  // Un messaggio all'inizio e uno per round finito, anche l'ultimo (l'esito arriva dopo): niente doppioni.
+  check(progress().length === table.game.schedule.length + 1, `${where}: ${progress().length} aggiornamenti degli obiettivi`);
   // Dopo la fine qualcuno puo' ancora scrivere in chat: l'esito non deve ripartire.
   link.send({ type: "chat", text: "bella partita" });
   const result = inbox.find((m) => m.type === "campaign_result");

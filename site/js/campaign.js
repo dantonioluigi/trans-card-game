@@ -720,6 +720,21 @@ export function evaluate(mission, summary) {
   return { goal, stars: mission.stars.map((star) => goal && !!star.test(summary)) };
 }
 
+/**
+ * Come sta andando una missione, per il riquadro degli obiettivi al tavolo: ogni
+ * condizione giudicata sui round gia' finiti, come se la partita finisse li'.
+ * Prima della fine del primo round non risulta riuscito niente ("centra tutte
+ * le dichiarazioni" sarebbe vera a vuoto), e le prese del round in corso non
+ * contano ancora. Qui le stelle non dipendono dall'obiettivo: a fine partita si'.
+ */
+export function missionProgress(mission, game, playerId) {
+  const rounds = game.results.length;
+  if (!rounds) return { rounds, goal: false, stars: mission.stars.map(() => false) };
+  const summary = summarize(game, playerId);
+  const done = { ...summary, history: summary.history.filter((t) => t.round < rounds) };
+  return { rounds, goal: !!mission.goal.test(done), stars: mission.stars.map((star) => !!star.test(done)) };
+}
+
 /* ------------------------------------------------------- le carte della missione */
 
 /**
@@ -986,8 +1001,10 @@ const NOT_IN_A_MISSION = new Set(["add_bot", "remove_player", "set_mode", "set_s
 
 /**
  * Come localTable (room.js): un tavolo nella pagina, senza rete. Al "join" siede
- * chi gioca, aggiunge gli avversari della missione e parte. A partita finita
- * manda, dopo l'ultimo stato, un messaggio "campaign_result" con l'esito.
+ * chi gioca, aggiunge gli avversari della missione e parte. Durante la partita,
+ * quando cambia, manda "campaign_progress" (missionProgress: come stanno andando
+ * obiettivo e stelle); a partita finita, dopo l'ultimo stato, "campaign_result"
+ * con l'esito.
  */
 export function campaignTable(handlers, missionId) {
   const mission = MISSIONS.find((m) => m.id === missionId);
@@ -1001,15 +1018,27 @@ export function campaignTable(handlers, missionId) {
   table.gameOptions = setup.options;
   table.botRandom = setup.botRandom;
   let reported = false;
+  let progressSent = "";
 
   const session = {
     playerId: null,
     sink: (msg) => {
       if (!table) return;
       handlers.onMessage(msg);
+      progress();
       report();
     },
   };
+
+  function progress() {
+    const game = table && table.game;
+    if (!game || !session.playerId) return;
+    const now = missionProgress(mission, game, session.playerId);
+    const key = JSON.stringify(now);
+    if (key === progressSent) return;
+    progressSent = key;
+    handlers.onMessage({ type: "campaign_progress", mission: mission.id, ...now });
+  }
 
   function report() {
     const game = table && table.game;

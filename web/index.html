@@ -13,6 +13,8 @@
 <header class="topbar">
   <div class="brand" id="brand" data-office-key="office.brand">DICHIARO<span class="pip">♥&#xFE0E;</span></div>
   <div class="topbar-info" id="topbarInfo" hidden>
+    <!-- In missione: l'obiettivo, che toccato mostra come stanno andando obiettivo e stelle. -->
+    <button class="chip goal" id="chipGoal" type="button" aria-haspopup="dialog" hidden></button>
     <span class="chip" id="chipRoom"></span>
     <span class="chip" id="chipRound"></span>
     <span class="chip" id="chipTrump"></span>
@@ -257,6 +259,21 @@
     <div class="last-trick-cards" id="lastTrickCards"></div>
     <p class="dialog-sub" data-i18n="last.order">Nell'ordine in cui sono state giocate.</p>
     <button class="primary" id="btnCloseLastTrick" type="button" data-i18n="rules.close">Chiudi</button>
+  </div>
+</div>
+
+<!-- In missione, toccando l'obiettivo in alto: obiettivo e stelle bonus, segnati
+     se finora riescono. Anche questo prima degli altri pannelli. -->
+<div class="overlay" id="goalsOverlay" hidden>
+  <div class="dialog wide-dialog scrollable goals-sheet">
+    <span class="eyebrow" id="goalsChapter"></span>
+    <h2 id="goalsTitle"></h2>
+    <h3 data-i18n="camp.goal">Obiettivo</h3>
+    <ul class="mission-goals" id="goalsGoal"></ul>
+    <h3 data-i18n="camp.bonus">Stelle bonus</h3>
+    <ul class="mission-goals" id="goalsStars"></ul>
+    <p class="dialog-sub" id="goalsNote"></p>
+    <button class="primary" id="btnCloseGoals" type="button" data-i18n="rules.close">Chiudi</button>
   </div>
 </div>
 

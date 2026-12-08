@@ -145,6 +145,16 @@
       "Mano preparata: a ogni tentativo le stesse carte, e i maestri rispondono sempre allo stesso modo. Riprova finché non trovi la strada.",
       "Prepared hand: every attempt deals the same cards, and the masters always reply the same way. Try again until you find the way.",
     ],
+    // In missione, toccando l'obiettivo in alto.
+    "camp.goals_hint": ["Tocca per vedere come vanno obiettivo e stelle", "Tap to see how the goal and stars are going"],
+    "camp.goals_now": [
+      "★ = riuscito se la partita finisse adesso. Si aggiorna alla fine di ogni round; le stelle bonus valgono solo con l'obiettivo.",
+      "★ = done if the game ended now. It updates at the end of every round; bonus stars only count with the goal.",
+    ],
+    "camp.goals_wait": [
+      "Come stanno andando si vede dalla fine del primo round. Le stelle bonus valgono solo con l'obiettivo.",
+      "You'll see how they're going from the end of the first round. Bonus stars only count with the goal.",
+    ],
     "camp.unlock_confirm": [
       "Sbloccare tutta la campagna per provarla? Missioni, stelle e premi risulteranno fatti su questo dispositivo.",
       "Unlock the whole campaign for testing? Missions, stars and rewards will show as done on this device.",
