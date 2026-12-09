@@ -14,12 +14,12 @@
   <div class="brand" id="brand" data-office-key="office.brand">DICHIARO<span class="pip">♥&#xFE0E;</span></div>
   <div class="topbar-info" id="topbarInfo" hidden>
     <!-- In missione: l'obiettivo, che toccato mostra come stanno andando obiettivo e stelle. -->
-    <button class="chip goal" id="chipGoal" type="button" aria-haspopup="dialog" hidden></button>
-    <span class="chip" id="chipRoom"></span>
-    <span class="chip" id="chipRound"></span>
-    <span class="chip" id="chipTrump"></span>
+    <button class="pill ivory chip goal" id="chipGoal" type="button" aria-haspopup="dialog" hidden></button>
+    <span class="pill line chip" id="chipRoom"></span>
+    <span class="pill line chip" id="chipRound"></span>
+    <span class="pill line chip" id="chipTrump"></span>
     <!-- Partita speciale: il modificatore del round, se c'e'. -->
-    <span class="chip hot" id="chipMod" hidden></span>
+    <span class="pill line chip hot" id="chipMod" hidden></span>
   </div>
   <div class="topbar-actions">
     <button class="ghost lang" id="btnLang" type="button" title="Cambia lingua" data-i18n-attr="title:top.lang_title"><span class="l-it">IT</span> | <span class="l-en">EN</span></button>
@@ -45,9 +45,9 @@
 
       <!-- Il nome una volta sola, per tutte le strade; sotto, il titolo che mostri. -->
       <div class="home-name">
-        <span class="avatar self" id="profileAvatar" aria-hidden="true">?</span>
+        <span class="disc avatar self" id="profileAvatar" aria-hidden="true">?</span>
         <span class="profile-fields">
-          <label for="playerName" data-i18n="home.name">Il tuo nome</label>
+          <label for="playerName" class="eyebrow dim" data-i18n="home.name">Il tuo nome</label>
           <input id="playerName" maxlength="16" placeholder="Luigi" autocomplete="nickname">
           <span class="profile-title" id="profileTitle" hidden></span>
         </span>
@@ -59,7 +59,7 @@
       <!-- La partita classica, la Partita speciale e la campagna pesano uguale:
            riquadri gemelli, la partita prima perche' e' il cuore del gioco. -->
       <div class="panel" id="soloPanel">
-        <h2 data-i18n="home.solo">Da solo</h2>
+        <h2 class="eyebrow dim" data-i18n="home.solo">Da solo</h2>
         <div class="solo-modes">
           <button class="tile" id="btnBots" type="button">
             <span class="tile-icon" aria-hidden="true">
@@ -90,7 +90,7 @@
               <span class="tile-copy">
                 <span class="tile-title" data-i18n="camp.title">Campagna</span>
                 <span class="tile-sub" id="campaignNext"></span>
-                <span class="tile-progress" aria-hidden="true"><span id="campaignBarHome"></span></span>
+                <span class="progress tile-progress" aria-hidden="true"><span id="campaignBarHome"></span></span>
                 <span class="tile-sub" id="campaignMini"></span>
               </span>
             </button>
@@ -103,7 +103,7 @@
                 <span class="day-slip-day" id="dailySlipDay"></span>
               </span>
               <span class="tile-copy">
-                <span class="tile-title"><span data-i18n="daily.title">Sfida del giorno</span> <span class="tile-pill" id="dailyNew" data-i18n="daily.new" hidden>Nuova</span></span>
+                <span class="tile-title"><span data-i18n="daily.title">Sfida del giorno</span> <span class="pill gold tile-pill" id="dailyNew" data-i18n="daily.new" hidden>Nuova</span></span>
                 <span class="tile-sub" id="dailyMini"></span>
               </span>
             </button>
@@ -112,7 +112,7 @@
       </div>
 
       <div class="panel" id="friendsPanel">
-        <h2 data-i18n="home.friends">Con gli amici</h2>
+        <h2 class="eyebrow dim" data-i18n="home.friends">Con gli amici</h2>
         <p class="hint" data-i18n="home.create_hint">Ricevi un codice di 4 lettere da passare agli altri. Puoi riempire i posti liberi con i bot.</p>
         <div class="friends-row">
           <span class="tile-icon" aria-hidden="true">
@@ -141,13 +141,13 @@
         <span data-i18n="camp.home">Home</span>
       </button>
       <h2 id="campTitle" data-i18n="camp.title">Campagna</h2>
-      <span class="camp-score" id="campSummary"></span>
+      <span class="pill line camp-score" id="campSummary"></span>
     </div>
-    <div class="camp-bar" aria-hidden="true"><span id="campBar"></span></div>
+    <div class="progress camp-bar" aria-hidden="true"><span id="campBar"></span></div>
     <div class="camp-chapters" id="campChapters"></div>
     <nav class="camp-tabs" id="campTabs" aria-label="Capitoli" data-i18n-attr="aria-label:camp.chapters"></nav>
     <div class="camp-rewards">
-      <h3 data-i18n="camp.rewards">Premi</h3>
+      <h3 class="eyebrow" data-i18n="camp.rewards">Premi</h3>
       <ul id="campRewards"></ul>
     </div>
   </section>
@@ -175,14 +175,14 @@
           <span class="stub-month" id="ticketMonth"></span>
         </div>
         <div class="ticket-main">
-          <span class="ticket-eyebrow" data-i18n="daily.same_cards">Stesse carte per tutti</span>
+          <span class="eyebrow" data-i18n="daily.same_cards">Stesse carte per tutti</span>
           <h3 id="ticketTitle"></h3>
           <p class="ticket-meta" id="ticketMeta"></p>
           <p class="ticket-wait status" id="ticketWait" data-i18n="daily.wait" hidden>Preparo la sfida…</p>
           <div class="ticket-goals" id="ticketGoals">
-            <span class="ticket-eyebrow" data-i18n="camp.goal">Obiettivo</span>
+            <span class="eyebrow" data-i18n="camp.goal">Obiettivo</span>
             <ul class="mission-goals" id="ticketGoal"></ul>
-            <span class="ticket-eyebrow" data-i18n="camp.bonus">Stelle bonus</span>
+            <span class="eyebrow" data-i18n="camp.bonus">Stelle bonus</span>
             <ul class="mission-goals" id="ticketStars"></ul>
             <ul class="ticket-notes" id="ticketNotes"></ul>
           </div>
@@ -199,10 +199,10 @@
           <div class="month-grid" id="monthGrid"></div>
         </div>
         <div class="daily-goal">
-          <span class="mini-medal" id="dailyMedal" aria-hidden="true"></span>
+          <span class="disc mini-medal" id="dailyMedal" aria-hidden="true"></span>
           <span class="daily-goal-copy">
             <span id="dailyNext"></span>
-            <span class="tile-progress" aria-hidden="true"><span id="dailyBar"></span></span>
+            <span class="progress tile-progress" aria-hidden="true"><span id="dailyBar"></span></span>
           </span>
         </div>
         <div class="daily-share" id="dailyShare" hidden>
@@ -229,13 +229,13 @@
 
       <div class="lobby-body">
         <div class="lobby-seats">
-          <span class="label" id="seatCount"></span>
+          <span class="label eyebrow dim" id="seatCount"></span>
           <ul class="seats" id="seatList"></ul>
         </div>
 
         <div class="lobby-side">
           <div class="control-group" id="botControls">
-            <span class="label" data-i18n="lobby.add_bot">Aggiungi bot</span>
+            <span class="label eyebrow dim" data-i18n="lobby.add_bot">Aggiungi bot</span>
             <div class="btn-row">
               <button class="ghost add" data-level="facile" type="button" data-i18n="level.facile">facile</button>
               <button class="ghost add" data-level="normale" type="button" data-i18n="level.normale">normale</button>
@@ -244,7 +244,7 @@
           </div>
 
           <div class="control-group" id="modeControls">
-            <span class="label" data-i18n="lobby.length">Durata</span>
+            <span class="label eyebrow dim" data-i18n="lobby.length">Durata</span>
             <div class="btn-row">
               <button class="ghost mode" data-mode="fast" type="button" data-i18n="mode.fast">Veloce · 10 round</button>
               <button class="ghost mode" data-mode="long" type="button" data-i18n="mode.long">Lunga · 20 round</button>
@@ -253,7 +253,7 @@
 
           <!-- Solo nella Partita speciale: una riga sola, le scelte stanno in un riquadro. -->
           <div class="control-group" id="specialControls" hidden>
-            <span class="label" data-i18n="lobby.special">Carte e modificatori</span>
+            <span class="label eyebrow dim" data-i18n="lobby.special">Carte e modificatori</span>
             <div class="special-summary">
               <span class="special-text" id="specialSummary"></span>
               <button class="ghost compact" id="btnSpecialOpen" type="button" data-i18n="lobby.special_change">Cambia</button>
@@ -312,12 +312,12 @@
 
     <aside class="sidebar">
       <div class="score-card">
-        <h3 data-i18n="side.scores">Punteggio</h3>
+        <h3 class="eyebrow" data-i18n="side.scores">Punteggio</h3>
         <table class="scores" id="scoreTable"></table>
         <button class="ghost compact last-trick-btn" id="btnLastTrick" type="button" data-i18n="last.button" hidden>Ultima presa</button>
       </div>
       <div class="log-card">
-        <h3 data-i18n="side.log">Diario</h3>
+        <h3 class="eyebrow" data-i18n="side.log">Diario</h3>
         <div class="log" id="log"></div>
       </div>
       <form class="chat-form" id="chatForm">
@@ -347,9 +347,9 @@
   <div class="dialog wide-dialog scrollable goals-sheet">
     <span class="eyebrow" id="goalsChapter"></span>
     <h2 id="goalsTitle"></h2>
-    <h3 data-i18n="camp.goal">Obiettivo</h3>
+    <h3 class="eyebrow" data-i18n="camp.goal">Obiettivo</h3>
     <ul class="mission-goals" id="goalsGoal"></ul>
-    <h3 data-i18n="camp.bonus">Stelle bonus</h3>
+    <h3 class="eyebrow" data-i18n="camp.bonus">Stelle bonus</h3>
     <ul class="mission-goals" id="goalsStars"></ul>
     <p class="dialog-sub" id="goalsNote"></p>
     <button class="primary" id="btnCloseGoals" type="button" data-i18n="rules.close">Chiudi</button>
@@ -375,7 +375,7 @@
 <div class="overlay" id="missionOverlay" hidden>
   <div class="dialog wide-dialog scrollable mission-sheet">
     <div class="mission-side">
-      <span class="medal" id="missionNumber" aria-hidden="true"></span>
+      <span class="disc medal" id="missionNumber" aria-hidden="true"></span>
       <span class="eyebrow" id="missionChapter"></span>
       <p class="mission-meta" id="missionMeta"></p>
     </div>
@@ -383,9 +383,9 @@
       <h2 id="missionTitle"></h2>
       <p class="dialog-sub" id="missionStory"></p>
       <ul class="mission-notes" id="missionNotes" hidden></ul>
-      <h3 data-i18n="camp.goal">Obiettivo</h3>
+      <h3 class="eyebrow" data-i18n="camp.goal">Obiettivo</h3>
       <ul class="mission-goals" id="missionGoal"></ul>
-      <h3 data-i18n="camp.bonus">Stelle bonus</h3>
+      <h3 class="eyebrow" data-i18n="camp.bonus">Stelle bonus</h3>
       <ul class="mission-goals" id="missionStars"></ul>
       <div class="end-actions">
         <button class="ghost" id="btnMissionCancel" type="button" data-i18n="camp.cancel">Annulla</button>
@@ -451,14 +451,14 @@
         <div class="card" data-suit="C"><span class="corner"><span>8</span><span>♣&#xFE0E;</span></span><span class="pip-big">♣&#xFE0E;</span><span class="corner br"><span>8</span><span>♣&#xFE0E;</span></span></div>
       </div>
       <div class="preview-plate">
-        <span class="avatar self" id="previewAvatar">?</span>
+        <span class="disc avatar self" id="previewAvatar">?</span>
         <span class="preview-copy"><b id="previewName"></b><span class="preview-title" id="previewTitle"></span></span>
       </div>
     </div>
     <p class="dialog-sub" data-i18n="camp.style_hint">Il titolo e il tavolo li vedono tutti ai tavoli che crei; lo stile delle carte solo tu.</p>
-    <div class="style-group"><h3 data-i18n="camp.kind_title">Titolo</h3><div class="btn-row" id="styleTitle"></div></div>
-    <div class="style-group"><h3 data-i18n="camp.kind_felt">Tavolo</h3><div class="btn-row" id="styleFelt"></div></div>
-    <div class="style-group"><h3 data-i18n="camp.kind_cards">Carte</h3><div class="btn-row" id="styleCards"></div></div>
+    <div class="style-group"><h3 class="eyebrow" data-i18n="camp.kind_title">Titolo</h3><div class="btn-row" id="styleTitle"></div></div>
+    <div class="style-group"><h3 class="eyebrow" data-i18n="camp.kind_felt">Tavolo</h3><div class="btn-row" id="styleFelt"></div></div>
+    <div class="style-group"><h3 class="eyebrow" data-i18n="camp.kind_cards">Carte</h3><div class="btn-row" id="styleCards"></div></div>
     <button class="primary" id="btnCloseStyle" type="button" data-i18n="rules.close">Chiudi</button>
   </div>
 </div>
@@ -500,10 +500,10 @@
 <div class="overlay" id="specialOverlay" hidden>
   <div class="dialog scrollable special-dialog" role="dialog" aria-modal="true" aria-labelledby="specialTitle">
     <h2 id="specialTitle" data-i18n="special.title">Partita speciale</h2>
-    <h3 data-i18n="special.cards">Carte speciali</h3>
+    <h3 class="eyebrow" data-i18n="special.cards">Carte speciali</h3>
     <p class="dialog-sub" data-i18n="special.cards_hint">Una copia per tipo, mescolata nel mazzo. Si giocano sempre, anche quando dovresti rispondere al seme.</p>
     <div class="special-list" id="specialCards"></div>
-    <h3 data-i18n="special.mods">Modificatori</h3>
+    <h3 class="eyebrow" data-i18n="special.mods">Modificatori</h3>
     <p class="dialog-sub" data-i18n="special.mods_hint">Circa un round su tre ne ha uno, mai due insieme.</p>
     <div class="special-list" id="specialMods"></div>
     <button class="primary" id="btnCloseSpecial" type="button" data-i18n="special.done">Fatto</button>
@@ -514,13 +514,13 @@
   <div class="dialog wide-dialog scrollable">
     <h2 data-i18n="rules.title">Le regole</h2>
     <div class="rules-body" data-i18n-html="rules.body">
-      <h3>Il mazzo</h3>
+      <h3 class="eyebrow">Il mazzo</h3>
       <p>52 carte francesi, niente jolly. Valori dal 2 all'asso: <b>2 &lt; 3 &lt; … &lt; 10 &lt; J &lt; Q &lt; K &lt; A</b>. La briscola è sempre <b class="red">cuori ♥&#xFE0E;</b>.</p>
 
-      <h3>La presa</h3>
+      <h3 class="eyebrow">La presa</h3>
       <p>Chi esce sceglie il seme. <b>Sei obbligato a rispondere a quel seme</b> se ce l'hai; se non ce l'hai giochi quello che vuoi, briscola compresa. Vince la briscola più alta, altrimenti la carta più alta del seme di uscita. Chi prende esce nella presa successiva.</p>
 
-      <h3>La dichiarazione</h3>
+      <h3 class="eyebrow">La dichiarazione</h3>
       <p>Prima di giocare, ognuno dichiara quante prese farà, partendo da sinistra del mazziere.</p>
       <p><b>L'ultimo a parlare è il mazziere, e non può pareggiare il conto:</b> la somma delle
       dichiarazioni non può fare esattamente il numero di prese in palio. In cinque, con un round
@@ -531,7 +531,7 @@
         <li><b>Dichiarazione sbagliata:</b> 1 solo punto per ogni presa fatta.</li>
       </ul>
 
-      <h3>I round</h3>
+      <h3 class="eyebrow">I round</h3>
       <p>Si scende: 7 carte a testa, poi 6, 5, 4, 3, 2, 1. Poi i tre round speciali, da 7 carte:</p>
       <ul>
         <li><b>NO BRISCOLA</b> — non c'è briscola, vince sempre la carta più alta del seme di uscita.</li>
@@ -539,12 +539,12 @@
         <li><b>A PERDERE</b> — non si dichiara: ogni presa che incassi vale <b class="red">−5 punti</b>.
         Ma se le prendi <b>tutte</b> ribalti il round e incassi <b>+35</b>: o niente, o tutto.</li>
       </ul>
-      <h3>Chi arriva tardi</h3>
+      <h3 class="eyebrow">Chi arriva tardi</h3>
       <p>Per iniziare servono almeno due giocatori, quindi spesso si parte con dei bot.
       Chi entra col codice a partita già cominciata <b>prende il posto di un bot</b>, con le
       sue carte e il suo punteggio. Nessuno resta fuori per aver tardato.</p>
 
-      <h3>Chi esce</h3>
+      <h3 class="eyebrow">Chi esce</h3>
       <p>Se qualcuno chiude la scheda o perde la connessione, <b>al suo posto gioca un bot</b>
       e la partita non si ferma. Se rientra prima che qualcun altro si sieda lì, riprende il
       suo posto; altrimenti quel posto è libero per chi arriva.</p>
@@ -553,7 +553,7 @@
          <b>Partita lunga:</b> 20 round (la veloce, poi la risalita 1→7 e di nuovo i tre speciali).</p>
       <p>Vince chi ha più punti alla fine.</p>
 
-      <h3>Partita speciale</h3>
+      <h3 class="eyebrow">Partita speciale</h3>
       <p>Si gioca contro i bot, con le regole di sempre più quello che scegli nella lobby.</p>
       <p><b>Carte speciali</b>, una per tipo, mescolate nel mazzo. Si possono giocare sempre, anche
       quando dovresti rispondere al seme: il seme da seguire lo decide la prima carta normale.</p>

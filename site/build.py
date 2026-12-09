@@ -125,17 +125,19 @@ def home_links() -> str:
 
 EXTRA_CSS = """
 /* --- aggiunte della versione peer-to-peer --- */
-.tagline.small { font-size: .85rem; opacity: .75; margin-top: .6rem; }
+.tagline.small { font-size: var(--fs-small); opacity: .75; margin-top: .6rem; }
 .hint.warn { color: var(--gold); }
 /* Il link alla privacy deve restare raggiungibile anche nel layout compatto da
    telefono in orizzontale, che nasconde le altre note. */
 .tagline.small.links { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; justify-content: flex-start; }
 .tagline.small.links a, .tagline.small.links .linklike { color: inherit; font-size: inherit; }
+/* Bersagli da toccare con un dito: alti 44 px, ma la riga resta quella del testo. */
+.tagline.small.links a, .tagline.small.links .linklike { padding: 14px 0; margin: -14px 0; }
 [data-mode="office"] .tagline.small.links { display: none; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .tagline.small.links { font-size: .72rem; margin-top: 0; }
-  /* Bersagli da toccare con un dito: piccoli a vedersi, non da centrare. */
-  .tagline.small.links a, .tagline.small.links .linklike { padding: .45rem .5rem; }
+  .tagline.small.links { margin-top: 0; }
+  /* Di lato un po' d'aria in piu': piccoli a vedersi, non da centrare. */
+  .tagline.small.links a, .tagline.small.links .linklike { padding-left: .5rem; padding-right: .5rem; }
   /* Dentro una frase il link non si allarga di lato: resterebbero buchi nel testo. */
   .tagline.small.links.accept a { padding-left: 0; padding-right: 0; }
 }

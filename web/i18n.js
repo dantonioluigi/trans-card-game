@@ -439,13 +439,13 @@
     "rules.close": [null, "Close"],
     "rules.body": [
       null,
-      `<h3>The deck</h3>
+      `<h3 class="eyebrow">The deck</h3>
       <p>52 French-suited cards, no jokers. Values from 2 to ace: <b>2 &lt; 3 &lt; … &lt; 10 &lt; J &lt; Q &lt; K &lt; A</b>. Trump is always <b class="red">hearts ♥&#xFE0E;</b>.</p>
 
-      <h3>The trick</h3>
+      <h3 class="eyebrow">The trick</h3>
       <p>Whoever leads chooses the suit. <b>You must follow that suit</b> if you have it; if you don't, you play whatever you like, trump included. The highest trump wins, otherwise the highest card of the led suit. The winner leads the next trick.</p>
 
-      <h3>The declaration</h3>
+      <h3 class="eyebrow">The declaration</h3>
       <p>Before playing, everyone declares how many tricks they will take, starting from the left of the dealer.</p>
       <p><b>The last to speak is the dealer, and they can't make the total come out even:</b> the sum
       of the declarations can't be exactly the number of tricks at stake. With five players in a
@@ -456,7 +456,7 @@
         <li><b>Declaration missed:</b> just 1 point for every trick you took.</li>
       </ul>
 
-      <h3>The rounds</h3>
+      <h3 class="eyebrow">The rounds</h3>
       <p>The hands go down: 7 cards each, then 6, 5, 4, 3, 2, 1. Then the three special rounds, with 7 cards:</p>
       <ul>
         <li><b>NO TRUMP</b> — there is no trump; the highest card of the led suit always wins.</li>
@@ -464,12 +464,12 @@
         <li><b>MISÈRE</b> — nobody declares: every trick you take is worth <b class="red">−5 points</b>.
         But if you take <b>all</b> of them you turn the round around and score <b>+35</b>: all or nothing.</li>
       </ul>
-      <h3>Latecomers</h3>
+      <h3 class="eyebrow">Latecomers</h3>
       <p>You need at least two players to start, so games often begin with bots. Anyone who joins
       with the code after the game has begun <b>takes a bot's seat</b>, with its cards and its
       score. Nobody is left out for being late.</p>
 
-      <h3>Leaving</h3>
+      <h3 class="eyebrow">Leaving</h3>
       <p>If someone closes the tab or loses the connection, <b>a bot plays in their place</b> and
       the game doesn't stop. If they come back before someone else sits there, they take their
       seat back; otherwise the seat is free for whoever arrives.</p>
@@ -478,7 +478,7 @@
          <b>Long game:</b> 20 rounds (the fast one, then the climb back 1→7 and the three special ones again).</p>
       <p>The player with the most points at the end wins.</p>
 
-      <h3>Special game</h3>
+      <h3 class="eyebrow">Special game</h3>
       <p>You play against the bots, with the usual rules plus whatever you choose in the lobby.</p>
       <p><b>Special cards</b>, one of each, shuffled into the deck. They can always be played, even
       when you should follow suit: the suit to follow is set by the first normal card.</p>

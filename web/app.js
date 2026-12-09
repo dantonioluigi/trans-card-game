@@ -174,7 +174,7 @@
       `<span class="corner"><span>${rank}</span><span>${symbol}</span></span>` +
       `<span class="pip-big">${symbol}</span>` +
       `<span class="corner br"><span>${rank}</span><span>${symbol}</span></span>` +
-      (task ? '<span class="task-mark" aria-hidden="true">★</span>' : "");
+      (task ? '<span class="disc task-mark" aria-hidden="true">★</span>' : "");
     return el;
   }
 
@@ -228,10 +228,10 @@
   }
 
   function avatarClass(name, self) {
-    if (self) return "avatar self";
+    if (self) return "disc avatar self";
     let hash = 0;
     for (const ch of String(name || "")) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
-    return "avatar av-" + (hash % AVATAR_TONES);
+    return "disc avatar av-" + (hash % AVATAR_TONES);
   }
 
   /* -------------------------------------------------------- trasporto -- */
@@ -333,7 +333,7 @@
           clearBusy();
           const text = reason.message ? tr(reason.message) : t("conn.closed");
           showHomeError(text);
-          toast(text);
+          toast(text, "error");
           return;
         }
         $("connBanner").hidden = false;
@@ -376,7 +376,7 @@
     if (msg.type === "error") {
       clearBusy();
       const text = tr(msg.message);
-      toast(text);
+      toast(text, "error");
       showHomeError(text);
       return;
     }
@@ -547,7 +547,7 @@
       const row = document.createElement("li");
       row.className = "seat-row empty";
       const avatar = document.createElement("span");
-      avatar.className = "avatar";
+      avatar.className = "disc avatar";
       avatar.setAttribute("aria-hidden", "true");
       row.appendChild(avatar);
       const who = document.createElement("span");
@@ -633,7 +633,7 @@
       btn.innerHTML =
         `<span class="opt-icon${icon ? " sp-" + id : ""}" aria-hidden="true">${icon || "✦"}</span>` +
         `<span class="opt-copy"><b>${escapeHtml(t(nameKey))}</b><span>${escapeHtml(t(descKey))}</span></span>` +
-        `<span class="opt-check" aria-hidden="true">${on ? "✓" : ""}</span>`;
+        `<span class="disc opt-check" aria-hidden="true">${on ? "✓" : ""}</span>`;
       btn.onclick = () => {
         const next = { cards: [...choice.cards], modifiers: [...choice.modifiers] };
         next[field] = on ? next[field].filter((x) => x !== id) : [...next[field], id];
@@ -662,7 +662,7 @@
 
   function tag(text, extra = "") {
     const el = document.createElement("span");
-    el.className = "tag " + extra;
+    el.className = "pill tag " + extra;
     el.textContent = text;
     return el;
   }
@@ -1014,7 +1014,7 @@
       const lead = g.lead_suit
         ? th("hand.lead", { suitHtml: suitHtml(g.lead_suit) })
         : th("hand.you_lead");
-      return `<span class="turn-badge">${th("hand.your_turn")}</span>` + lead;
+      return `<span class="pill gold turn-badge">${th("hand.your_turn")}</span>` + lead;
     }
     return th("hand.plays", { name: actor ? actor.name : "…" });
   }
@@ -1350,9 +1350,9 @@
     table.innerHTML = "";
     const head = document.createElement("tr");
     head.innerHTML = finalOnly
-      ? `<th>${th("tbl.player")}</th><th>${th("tbl.points")}</th>`
-      : `<th>${th("tbl.player")}</th><th>${misere ? "—" : th("tbl.declared")}</th>` +
-        `<th>${th("tbl.tricks")}</th><th>${th("tbl.round")}</th><th>${th("tbl.total")}</th>`;
+      ? `<th class="eyebrow dim">${th("tbl.player")}</th><th class="eyebrow dim">${th("tbl.points")}</th>`
+      : `<th class="eyebrow dim">${th("tbl.player")}</th><th class="eyebrow dim">${misere ? "—" : th("tbl.declared")}</th>` +
+        `<th class="eyebrow dim">${th("tbl.tricks")}</th><th class="eyebrow dim">${th("tbl.round")}</th><th class="eyebrow dim">${th("tbl.total")}</th>`;
     table.appendChild(head);
 
     rows.forEach((row) => {
@@ -1383,8 +1383,10 @@
   }
 
   let toastTimer = null;
-  function toast(message) {
+  /** Il messaggio breve in basso: neutro per le conferme, rosso per gli errori (kind "error"). */
+  function toast(message, kind) {
     const el = $("toast");
+    el.className = kind === "error" ? "toast error" : "toast";
     el.textContent = message;
     el.hidden = false;
     clearTimeout(toastTimer);
@@ -1654,7 +1656,7 @@
           ? escapeHtml(t("camp.play")) + " ›"
           : state === "locked" ? "" : "★".repeat(got) + "☆".repeat(3 - got);
         card.innerHTML =
-          `<span class="m-disc">${number}</span>` +
+          `<span class="disc m-disc">${number}</span>` +
           `<span class="m-stars">${under}</span>` +
           `<span class="m-title">${escapeHtml(L(m.title))}</span>`;
         card.onclick = () => openMission(m.id);
@@ -1848,7 +1850,7 @@
       onMessage: handleMessage,
       onClose: (reason) => {
         if (!reason || !reason.fatal) return;
-        toast(reason.message ? tr(reason.message) : t("conn.closed"));
+        toast(reason.message ? tr(reason.message) : t("conn.closed"), "error");
         leaveMission();
       },
     });
@@ -2186,7 +2188,7 @@
     const status = D.monthStatus(progress, today.slice(0, 7));
     $("dailyNext").textContent = monthLine(status);
     $("dailyBar").style.width = status.next ? Math.round((100 * Math.min(status.next.have, status.next.need)) / status.next.need) + "%" : "100%";
-    $("dailyMedal").className = "mini-medal " + (status.next ? status.next.tier : "platino");
+    $("dailyMedal").className = "disc mini-medal " + (status.next ? status.next.tier : "platino");
     const best = progress.days[date] && progress.days[date].best;
     $("dailyShare").hidden = !best;
     if (best) {
@@ -2321,7 +2323,7 @@
       onMessage: handleMessage,
       onClose: (reason) => {
         if (!reason || !reason.fatal) return;
-        toast(reason.message ? tr(reason.message) : t("conn.closed"));
+        toast(reason.message ? tr(reason.message) : t("conn.closed"), "error");
         leaveMission();
       },
     });
@@ -2544,7 +2546,7 @@
       const ring = info.look === "progress"
         ? `<svg class="ring" viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="26" pathLength="100" stroke-dasharray="${Math.round(100 * info.share)} 100"/></svg>`
         : "";
-      btn.innerHTML = `<span class="badge-disc">${ring}${motifSvg(i)}</span>` +
+      btn.innerHTML = `<span class="disc badge-disc">${ring}${motifSvg(i)}</span>` +
         `<span class="badge-month">${escapeHtml(name)}</span><span class="badge-caption">${escapeHtml(info.caption)}</span>`;
       btn.setAttribute("aria-label", `${name}: ${info.caption}`);
       btn.setAttribute("aria-pressed", String(month === app.badgeMonth));
@@ -2578,7 +2580,7 @@
 
     $("btnCreate").onclick = () => {
       const name = homeName();
-      if (!name) return toast(t("toast.name"));
+      if (!name) return toast(t("toast.name"), "error");
       $("homeError").hidden = true;
       connect("", name);
     };
@@ -2586,8 +2588,8 @@
     $("btnJoin").onclick = () => {
       const name = homeName();
       const code = $("codeJoin").value.trim().toUpperCase();
-      if (!name) return toast(t("toast.name"));
-      if (code.length !== 4) return toast(t("toast.code"));
+      if (!name) return toast(t("toast.name"), "error");
+      if (code.length !== 4) return toast(t("toast.code"), "error");
       $("homeError").hidden = true;
       connect(code, name);
     };

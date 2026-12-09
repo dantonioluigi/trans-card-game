@@ -644,6 +644,11 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   loadApp();
   await sleep(10);
   check(prop("botsHint", "hidden") === false, "manca 'anche senza rete' dove il tavolo vive nella pagina");
+  // Un errore si vede come errore; la conferma di una copia no (piu' sotto, la sfida del giorno).
+  element("playerName").value = "";
+  click("btnJoin");
+  check(prop("toast", "textContent") === "Scrivi il tuo nome." && prop("toast", "className") === "toast error",
+        `nome mancante: ${prop("toast", "textContent")} / ${prop("toast", "className")}`);
   element("playerName").value = "Mario";
   const pidBefore = localStore.get("trans.pid");
   historyCalls.length = 0;
@@ -896,6 +901,7 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   const text = D.shareText(today, record().days[today].best, "it");
   check(copied.length === 1 && copied[0] === text && text.startsWith("Dichiaro · "), `testo copiato: ${copied}`);
   check(prop("toast", "textContent") === "Risultato copiato: incollalo dove vuoi.", "copiando non si dice niente");
+  check(prop("toast", "className") === "toast", `la copia riuscita ha il colore di un errore: ${prop("toast", "className")}`);
   navigator.share = async (data) => { shared.push(data.text); };
   click("btnCampShare");
   await sleep(5);

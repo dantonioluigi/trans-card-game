@@ -54,6 +54,22 @@ for (const [key, entry] of Object.entries(S)) {
   }
 }
 
+/* --------------------------------------------------- le regole, in due lingue */
+
+// In inglese le regole sostituiscono quelle italiane di index.html: stessi tag con le
+// stesse classi, o in inglese si perde lo stile (i titoli .eyebrow, il rosso .red).
+const tagClasses = (text) => [...text.matchAll(/<([a-z0-9]+)([^>]*)>/gi)]
+  .map((m) => m[1].toLowerCase() + ((m[2].match(/class="([^"]*)"/) || [])[1] || "")
+    .split(/\s+/).filter(Boolean).sort().map((c) => "." + c).join(""))
+  .sort().join(",");
+{
+  const page = read("web/index.html");
+  const start = page.indexOf(">", page.indexOf('data-i18n-html="rules.body"')) + 1;
+  const it = page.slice(start, page.indexOf("</div>", start));
+  check(it.includes("<h3"), "rules.body: non trovo le regole italiane in index.html");
+  check(tagClasses(it) === tagClasses(S["rules.body"][1]), "rules.body: tag o classi dell'inglese diversi da index.html");
+}
+
 /* ---------------------------------------------------------- le chiavi usate */
 
 const html = read("web/index.html") + read("site/build.py");
