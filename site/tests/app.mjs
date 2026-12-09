@@ -103,9 +103,28 @@ let campaignLink = null;
 let campaignHandlers = null;
 let offlineLink = null;
 let offlineHandlers = null;
+// La sfida del giorno, quando il test la carica: il suo tavolo vero. Le mani
+// si fotografano appena il tavolo parte, prima che un bot giochi.
+let dailyModule = null;
+let dailyHandlers = null;
+let dailyLink = null;
+const dailyDeals = [];
 
 window.TRANS_TRANSPORT = {
   create(handlers) {
+    if (handlers.daily && dailyModule) {
+      dailyHandlers = handlers;
+      const link = dailyModule.dailyTable(handlers, handlers.daily);
+      dailyLink = {
+        get table() { return link.table; },
+        send(msg) {
+          link.send(msg);
+          if (msg && msg.type === "join" && link.table.game) dailyDeals.push(link.table.game.players.map((p) => [...p.hand]));
+        },
+        close() { link.close(); },
+      };
+      return dailyLink;
+    }
     if (handlers.mission && campaignModule) {
       campaignHandlers = handlers;
       campaignLink = campaignModule.campaignTable(handlers, handlers.mission);
@@ -797,6 +816,179 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   check(await until(() => prop("screenLobby", "hidden") === false), "«Partita contro i bot» non porta alla lobby");
   check(prop("specialControls", "hidden") === true && offlineLink.table.special === null, "la partita classica ha le scelte speciali");
   click("btnLeave");
+}
+
+/* ------------------------------------------------------- sfida del giorno */
+
+{
+  // Col server Python il modulo non c'e': niente riquadro in home.
+  localStore.delete("trans.daily");
+  localStore.delete("trans.challenges");
+  await openOnHome();
+  check(prop("dailyPanel", "hidden") === true, "senza il modulo della sfida il riquadro in home c'e' lo stesso");
+
+  dailyModule = await import("../js/daily.js"); // mette window.TRANS_DAILY
+  const D = dailyModule;
+  const today = D.dateKey();
+  const month = today.slice(0, 7);
+  const monthName = new Intl.DateTimeFormat("it", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`));
+  const Month = monthName[0].toUpperCase() + monthName.slice(1);
+
+  // Dati rovinati in memoria: la home si apre lo stesso, da zero.
+  localStore.set("trans.daily", "{rotto");
+  localStore.set("trans.challenges", "[1,2");
+  await openOnHome();
+  check(prop("dailyPanel", "hidden") === false, "in home manca la sfida del giorno");
+  check(prop("dailySlipDay", "textContent") === String(Number(today.slice(8))), `il foglietto non ha la data di oggi: ${prop("dailySlipDay", "textContent")}`);
+  check(prop("dailyNew", "hidden") === false, "prima di giocare manca «Nuova»");
+  check(prop("dailyMini", "textContent") === `${Month}: 0 di 7 per il bronzo`, `come va il mese in home: ${prop("dailyMini", "textContent")}`);
+
+  // La schermata: il biglietto si prepara (qui senza worker, nella pagina), poi si gioca.
+  created.length = 0;
+  click("btnDaily");
+  check(prop("screenDaily", "hidden") === false && prop("screenHome", "hidden") === true, "«Sfida del giorno» non apre la sua schermata");
+  check(prop("ticketWait", "hidden") === false && prop("btnDailyPlay", "disabled") === true, "mentre si prepara la sfida si puo' gia' giocare");
+  check(await until(() => prop("ticketWait", "hidden") === true, 60000), "la sfida di oggi non arriva");
+  const saved = JSON.parse(localStore.get("trans.challenges") || "{}");
+  const spec = D.challengeFor(today);
+  check(JSON.stringify(saved[today]) === JSON.stringify(spec), "la sfida preparata nella pagina non e' quella di tutti");
+  const mission = D.dailyMission(spec);
+  check(prop("ticketTitle", "textContent") === mission.title[0], `titolo del biglietto: ${prop("ticketTitle", "textContent")}`);
+  check(prop("btnDailyPlay", "disabled") === false && prop("btnDailyPlay", "textContent") === "Gioca la sfida", "il biglietto pronto non si gioca");
+  // Il calendario si disegna mentre la sfida si prepara e di nuovo quando arriva: conta l'ultimo.
+  const drawn = created.filter((s) => typeof s.className === "string" && /^day( |$)/.test(s.className));
+  check(drawn.length === 2 * D.monthDays(month).length, `giorni nel calendario: ${drawn.length}`);
+  const days = drawn.slice(-D.monthDays(month).length);
+  check(days.filter((d) => d.className.includes("today")).length === 1 && days.find((d) => d.className.includes("today")).className.includes("selected"),
+        "nel calendario oggi non e' evidenziato e scelto");
+  check(days.filter((d) => d.disabled === true).length === D.monthDays(month).filter((d) => d > today).length,
+        "i giorni dopo oggi si possono scegliere");
+
+  // Una partita vera, fino all'esito: si salva subito, una casella per round.
+  dailyDeals.length = 0;
+  click("btnDailyPlay");
+  check(await until(() => prop("screenGame", "hidden") === false), "la sfida non parte");
+  check(String(prop("chipGoal", "textContent")).startsWith("🎯 " + mission.goal.text[0]), `obiettivo in alto: ${prop("chipGoal", "textContent")}`);
+  const prep = D.prepare(D.format(today, spec.k));
+  check(JSON.stringify(dailyDeals[0]) === JSON.stringify(prep.hands[0]), "al tavolo le carte non sono quelle della sfida");
+  let guard = 0;
+  while (!dailyLink.table.game.isOver) {
+    if (++guard > 5000) throw new Error("la sfida non finisce");
+    const game = dailyLink.table.game;
+    if (game.phase === "round_over") { dailyLink.send({ type: "next_round" }); continue; }
+    bots.act(game, game.currentActor());
+    dailyLink.table.broadcast();
+  }
+  check(await until(() => prop("campResultOverlay", "hidden") === false), "a fine sfida non compare l'esito");
+  const record = () => JSON.parse(localStore.get("trans.daily") || "{}");
+  const day = record().days && record().days[today];
+  check(day && day.tries === 1 && day.best && day.best.squares.length === spec.schedule.length, `sfida non salvata: ${JSON.stringify(day)}`);
+  check(prop("campResultTitle", "textContent") === (day.done ? "Sfida riuscita!" : "Sfida non riuscita"), "il titolo dell'esito non e' quello salvato");
+  check(prop("btnCampShare", "hidden") === false && prop("btnDailyBack", "hidden") === false
+        && prop("btnCampNext", "hidden") === true && prop("btnCampBack", "hidden") === true, "i pulsanti dell'esito sono quelli della campagna");
+
+  // Condividere: menu del telefono se c'e', se no si copia (e chiudere il menu non copia).
+  const copied = [];
+  const shared = [];
+  navigator.clipboard = { writeText: async (text) => { copied.push(text); } };
+  click("btnCampShare");
+  await sleep(5);
+  const text = D.shareText(today, record().days[today].best, "it");
+  check(copied.length === 1 && copied[0] === text && text.startsWith("Dichiaro · "), `testo copiato: ${copied}`);
+  check(prop("toast", "textContent") === "Risultato copiato: incollalo dove vuoi.", "copiando non si dice niente");
+  navigator.share = async (data) => { shared.push(data.text); };
+  click("btnCampShare");
+  await sleep(5);
+  check(shared.length === 1 && shared[0] === text && copied.length === 1, "col menu del telefono si copia anche");
+  navigator.share = async () => { throw Object.assign(new Error("chiuso"), { name: "AbortError" }); };
+  click("btnCampShare");
+  await sleep(5);
+  check(copied.length === 1, "chiudendo il menu senza scegliere il risultato si copia lo stesso");
+  navigator.share = async () => { throw new Error("non va"); };
+  click("btnCampShare");
+  await sleep(5);
+  check(copied.length === 2, "se il menu non va non si copia");
+  delete navigator.share;
+
+  // Riprova: stesse carte. Col settimo giorno riuscito del mese arriva il bronzo.
+  const others = D.monthDays(month).filter((d) => d !== today).slice(0, 6);
+  localStore.set("trans.daily", JSON.stringify({
+    v: 1, earned: {},
+    // Oggi conta come non riuscita (la partita qui sopra e' a caso): il settimo giorno e' quello che arriva.
+    days: {
+      ...Object.fromEntries(others.map((d) => [d, { done: true, stars: [false, false], tries: 1, best: { stars: 1, score: 10, squares: [true] } }])),
+      [today]: { ...record().days[today], done: false, stars: [false, false] },
+    },
+  }));
+  click("btnCampRetry");
+  check(await until(() => dailyDeals.length === 2), "«Riprova» non riparte dalla sfida");
+  check(JSON.stringify(dailyDeals[1]) === JSON.stringify(dailyDeals[0]), "riprovando le carte cambiano");
+  created.length = 0;
+  dailyHandlers.onMessage({
+    type: "campaign_result", mission: mission.id, goal: true, stars: [true, false], score: 40, margin: 6, won: true,
+    squares: spec.schedule.map(() => true),
+  });
+  check(prop("campResultUnlocked", "hidden") === false && prop("campResultUnlocked", "textContent") === `Nuovo distintivo: Bronzo di ${monthName}!`,
+        `distintivo all'esito: ${prop("campResultUnlocked", "textContent")}`);
+  check(record().earned[month] && record().earned[month].bronzo === today && record().days[today].tries === 2, "il bronzo non e' stato salvato");
+
+  // Indietro alla sfida: "Riprova", e il risultato da condividere.
+  created.length = 0;
+  click("btnDailyBack");
+  check(prop("screenDaily", "hidden") === false && prop("campResultOverlay", "hidden") === true, "dall'esito non si torna alla sfida");
+  check(prop("btnDailyPlay", "textContent") === "Riprova", "dopo aver giocato il biglietto non dice «Riprova»");
+  check(prop("dailyShare", "hidden") === false && prop("dailyShareText", "textContent") === D.shareText(today, record().days[today].best, "it"),
+        "nella schermata manca il risultato da condividere");
+  check(prop("dailyNext", "textContent") === `${Month}: 7 di 15 per l'argento`, `distintivo da prendere: ${prop("dailyNext", "textContent")}`);
+
+  // "Esci" durante la sfida riporta alla sfida, non alla campagna.
+  click("btnDailyPlay");
+  check(await until(() => dailyDeals.length === 3 && prop("screenGame", "hidden") === false), "dal biglietto non si riprova");
+  click("btnLeave");
+  check(prop("screenDaily", "hidden") === false && prop("screenCampaign", "hidden") === true, "«Esci» dalla sfida non torna alla sfida");
+
+  // La bacheca: dodici mesi, quello in corso col bronzo, e si chiude con Esc.
+  created.length = 0;
+  click("btnBadges");
+  check(prop("badgesOverlay", "hidden") === false, "«Distintivi» non si apre");
+  const cells = created.filter((s) => typeof s.className === "string" && s.className.startsWith("badge-cell"));
+  check(cells.length === 12, `mesi nella bacheca: ${cells.length}`);
+  const here = cells[Number(month.slice(5)) - 1];
+  check(here.className.split(" ").includes("bronzo") && here.className.includes("selected"), `il mese in corso nella bacheca: ${here.className}`);
+  check(cells.slice(Number(month.slice(5))).every((c) => c.className.includes("future")), "i mesi che vengono non sono «da giocare»");
+  check(prop("badgeName", "textContent") === `Bronzo di ${monthName}` && String(prop("badgeBig", "innerHTML")).includes("<svg"),
+        `distintivo in grande: ${prop("badgeName", "textContent")}`);
+  check(prop("badgesYear", "textContent") === today.slice(0, 4) && prop("btnYearNext", "disabled") === true, "l'anno della bacheca");
+  for (const fn of listeners.keydown || []) fn({ key: "Escape", preventDefault() {} });
+  check(prop("badgesOverlay", "hidden") === true, "Esc non chiude la bacheca");
+
+  // In inglese il biglietto cambia lingua.
+  I18N.setLang("en");
+  check(prop("ticketTitle", "textContent") === mission.title[1] && prop("btnDailyPlay", "textContent") === "Try again", `il biglietto non passa all'inglese: ${prop("ticketTitle", "textContent")} / ${prop("btnDailyPlay", "textContent")} / ${mission.title[1]}`);
+  I18N.setLang("it");
+
+  // Se il salvataggio non riesce (memoria piena, navigazione privata) la sfida si
+  // prepara una volta sola e si gioca lo stesso.
+  const setItem = localStorage.setItem;
+  localStorage.setItem = (k, v) => { if (k === "trans.challenges") throw new Error("QuotaExceededError"); setItem(k, v); };
+  localStore.delete("trans.challenges");
+  const compute = window.TRANS_DAILY.computeChallenge;
+  let computed = 0;
+  window.TRANS_DAILY.computeChallenge = (...args) => { computed++; return compute(...args); };
+  await openOnHome();
+  click("btnDaily");
+  check(await until(() => prop("ticketWait", "hidden") === true, 60000), "senza salvataggio la sfida non arriva");
+  await sleep(300);
+  check(computed === 1 && prop("ticketWait", "hidden") === true && prop("btnDailyPlay", "disabled") === false,
+        `senza salvataggio la sfida si rifa' di continuo: ${computed} volte`);
+  window.TRANS_DAILY.computeChallenge = compute;
+  localStorage.setItem = setItem;
+  localStore.set("trans.challenges", JSON.stringify({ [today]: spec })); // per le copie dell'app aperte prima
+
+  // In home: oggi giocato, niente piu' «Nuova».
+  click("btnDailyHome");
+  check(prop("screenHome", "hidden") === false && prop("dailyNew", "hidden") === true, "dopo aver giocato in home resta «Nuova»");
+  check(prop("dailyMini", "textContent") === `${Month}: 7 di 15 per l'argento`, `come va il mese dopo il bronzo: ${prop("dailyMini", "textContent")}`);
 }
 
 function renderCampaignAgain() {

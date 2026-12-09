@@ -79,4 +79,25 @@ def test_la_campagna_si_gioca_senza_rete():
         assert "import" not in code.replace('import { rankOf } from "./engine.js";', ""), helper
         assert "fetch(" not in code and "WebSocket" not in code and "Peer" not in code, helper
     assert "Peer" not in source and "fetch(" not in source and "WebSocket" not in source
-    assert "La campagna e la" in PAGE and "The campaign and the" in PAGE
+    assert "La campagna, la" in PAGE and "The campaign, the" in PAGE
+
+
+def test_la_sfida_del_giorno_si_gioca_senza_rete():
+    # Anche la sfida del giorno: si prepara e si gioca sul dispositivo (il worker fa
+    # solo i conti), e il risultato esce solo se lo condividi tu.
+    allowed = {
+        "daily": {"aims", "bots", "campaign", "engine", "rng"},
+        "daily-worker": {"daily"},
+        "aims": {"bots", "engine"},
+        "bots": {"engine"},
+    }
+    for name, deps in allowed.items():
+        code = (ROOT / "site" / "js" / f"{name}.js").read_text(encoding="utf-8")
+        imports = set(re.findall(r'from "\./([a-z0-9-]+)\.js"', code))
+        assert imports <= deps, (name, imports)
+        for word in ("fetch(", "WebSocket", "Peer", "XMLHttpRequest", "sendBeacon", "EventSource"):
+            assert word not in code, (name, word)
+    text = " ".join(PAGE.split())
+    assert "sfida del giorno e la «Partita contro i bot» no" in text
+    assert "the daily challenge and the “Game against the bots” do not" in text
+    assert "esce dal dispositivo solo se lo condividi tu" in text and "only leaves your device if you share it" in text

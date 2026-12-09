@@ -27,7 +27,8 @@ import {
 
 export const LEVELS = ["facile", "normale", "esperto"];
 
-const SAMPLES = { facile: 0, normale: 40, esperto: 140 };
+/** Le mani immaginate per stimare le prese, per livello (la sfida del giorno le rifa' uguali). */
+export const SAMPLES = { facile: 0, normale: 40, esperto: 140 };
 
 /* ------------------------------------------------------------------ utili */
 
@@ -119,7 +120,7 @@ export function estimateTricks(hand, nPlayers, trump, unseen, samples, random = 
 }
 
 /** La dichiarazione legale piu' vicina a quella che il bot vorrebbe fare. */
-function nearestLegal(game, playerIndex, wanted) {
+export function nearestLegal(game, playerIndex, wanted) {
   const options = game.legalBids(playerIndex);
   if (!options.length) throw new Error("nessuna dichiarazione possibile");
   // Come la tupla (abs(b - wanted), b) del Python: distanza, poi il piu' basso.

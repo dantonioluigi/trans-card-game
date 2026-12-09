@@ -82,6 +82,22 @@ su dieci, e per le stelle bisogna riprovare. I premi viaggiano come campi in pi�
 solo id da `site/js/looks.js`): le versioni vecchie li ignorano e giocano lo stesso,
 quindi `PROTOCOL` non cambia.
 
+**Sfida del giorno.** Ogni giorno una partita uguale per tutti: stesse carte, stessi bot
+e stesse risposte dei bot, a ogni tentativo. Si ricava dalla data del telefono (come
+Wordle) con `site/js/daily.js`: formato, avversari, a volte un round speciale o una regola
+del giorno, poi un obiettivo e due stelle bonus. Il telefono la tara da solo prima di
+proporla, in un worker (`site/js/daily-worker.js`) per non bloccare la pagina: un bot
+bravo deve riuscirci, uno a caso quasi mai, e ogni stella deve essere possibile. Niente
+rete e niente server: la sfida, i tentativi e i risultati restano sul dispositivo. I
+giorni del mese si recuperano fino alla fine del mese; si tiene la partita migliore di
+ogni giorno, e si può condividere senza spoiler (`Dichiaro · 8 dic · ★★☆ · 🟩🟩⬜🟩`, un
+quadratino per round, verde se hai centrato la dichiarazione). Ogni mese ha il suo
+distintivo nella bacheca: bronzo con 7 sfide riuscite, argento con 15, oro con tutte,
+platino con tutte a tre stelle. La stessa versione del codice dà la stessa sfida: chi
+cambia `daily.js` deve alzare `VERSION`. `site/tools/daily-sim.mjs` misura molti giorni
+di fila (tempi, obiettivi, quanto riesce al primo tentativo a un bot bravo, a uno medio,
+a uno a caso).
+
 **Chi arriva tardi.** Per iniziare servono almeno due giocatori, quindi spesso si
 parte con dei bot. Chi entra col codice a partita già cominciata **prende il posto
 di un bot**, con le sue carte e il suo punteggio: nessuno resta fuori per aver
@@ -356,7 +372,7 @@ poi ci sono solo bot: così chi ha il codice può entrare quando vuole. La campa
 *Partita contro i bot* invece si giocano nella pagina (`localTable`), senza broker. Fra
 amici è irrilevante; con sconosciuti, no. L'informativa (`site/privacy.html`) elenca tutti
 questi servizi, e `tests/test_privacy.py` fallisce se il codice ne usa uno che la
-pagina non nomina.
+pagina non nomina. Lo stesso test controlla che la sfida del giorno non usi la rete.
 
 **Fra reti diverse serve un relay.** Sulla stessa Wi‑Fi i browser si parlano
 direttamente. Da reti diverse spesso no — 4G, hotspot del telefono, reti
@@ -620,8 +636,9 @@ node site/tests/limits.mjs           # limiti dell'host, tetto alla decompressio
 node site/tests/params.mjs           # parametri di prova solo in locale
 node site/tests/host.mjs             # l'host con un finto PeerJS: flood, furto del posto, versione
 node site/tests/i18n.mjs             # lingue: dizionario completo, ogni frase tradotta
-node site/tests/app.mjs              # web/app.js contro il tavolo vero: pannelli, ultima presa, tastiera, campagna, aggiornamenti
+node site/tests/app.mjs              # web/app.js contro il tavolo vero: pannelli, ultima presa, tastiera, campagna, sfida, aggiornamenti
 node site/tests/campaign.mjs         # campagna: dati, obiettivi, premi, ogni missione giocata fino in fondo
+node site/tests/daily.mjs            # sfida del giorno: uguale per tutti, tarata, giocata al tavolo vero, distintivi
 python site/tests/make_messages.py   # se cambi una frase nel codice: rigenera messages.json
 ```
 

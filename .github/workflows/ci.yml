@@ -89,7 +89,7 @@ jobs:
       - name: le due lingue (dizionario, chiavi usate, ogni frase tradotta)
         run: node site/tests/i18n.mjs
 
-      - name: l'interfaccia mostra i pannelli giusti, l'ultima presa, si gioca da tastiera, la campagna e gli aggiornamenti solo dove serve
+      - name: l'interfaccia mostra i pannelli giusti, l'ultima presa, si gioca da tastiera, la campagna, la sfida del giorno e gli aggiornamenti solo dove serve
         run: node site/tests/app.mjs
 
       - name: la campagna ha missioni coerenti, giudica bene gli obiettivi e ogni missione arriva in fondo
@@ -97,6 +97,9 @@ jobs:
 
       - name: la partita speciale (carte speciali, modificatori, compiti, mani da un seme) e i bot che la giocano
         run: node site/tests/specials.mjs
+
+      - name: la sfida del giorno e' uguale per tutti, si lascia tarare e si gioca al tavolo vero
+        run: node site/tests/daily.mjs
 
       - name: il sito statico si assembla
         run: python site/build.py

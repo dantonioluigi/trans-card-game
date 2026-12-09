@@ -75,6 +75,9 @@
     blindRound: null,  // il round giocato al buio, finche' le carte sono coperte
     revealAt: 0,
     campChapter: null, // il capitolo aperto nella campagna
+    dailyDay: null,    // il giorno scelto nella sfida del giorno
+    badgeYear: null,   // l'anno e il mese scelti nella bacheca dei distintivi
+    badgeMonth: null,
     pendingMatto: null, // il Matto toccato: si aspetta "come Jolly" o "come Fuga"
   };
 
@@ -350,7 +353,7 @@
     // Una missione non e' un tavolo a cui tornare: niente id, segreto o codice salvati.
     if (msg.type === "welcome" && (app.run || app.offline)) { clearBusy(); return; }
     if (msg.type === "campaign_result") {
-      if (app.run && msg.mission === app.run.mission) missionResult(msg);
+      if (app.run && msg.mission === app.run.mission) (app.run.daily ? dailyResult : missionResult)(msg);
       return;
     }
     if (msg.type === "campaign_progress") {
@@ -385,8 +388,10 @@
   function render() {
     const state = app.state;
     if (!state) {
-      showScreen(app.view === "campaign" ? "campaign" : "home");
-      if (app.view === "campaign") renderCampaign();
+      const view = app.view === "campaign" || app.view === "daily" ? app.view : "home";
+      showScreen(view);
+      if (view === "campaign") renderCampaign();
+      if (view === "daily") renderDaily();
       return;
     }
     showScreen(state.screen);
@@ -429,9 +434,10 @@
     keepAwake(which === "lobby" || which === "game");
     $("screenHome").hidden = which !== "home";
     $("screenCampaign").hidden = which !== "campaign";
+    $("screenDaily").hidden = which !== "daily";
     $("screenLobby").hidden = which !== "lobby";
     $("screenGame").hidden = which !== "game";
-    $("topbarInfo").hidden = which === "home" || which === "campaign";
+    $("topbarInfo").hidden = which === "home" || which === "campaign" || which === "daily";
     // A un tavolo la barra serve al gioco: Personalizza c'e' in home e nella campagna.
     $("btnStyle").hidden = !campaignAvailable() || !(which === "home" || which === "campaign");
     if (which !== "game") {
@@ -447,7 +453,7 @@
     }
     // Le scelte della Partita speciale si fanno in lobby: a partita iniziata il riquadro si chiude.
     if (which !== "lobby") $("specialOverlay").hidden = true;
-    if (which === "home" || which === "campaign") {
+    if (which === "home" || which === "campaign" || which === "daily") {
       $("btnLeave").hidden = true;
       // Il riquadro del giocatore si apre anche dalla lobby: si chiude solo uscendo.
       closePlayer();
@@ -1507,6 +1513,7 @@
 
   function runMission() {
     const C = camp();
+    if (app.run && app.run.daily) return app.run.dailyMission;
     return app.run && C ? C.MISSIONS.find((m) => m.id === app.run.mission) || null : null;
   }
 
@@ -1530,6 +1537,7 @@
   function renderHomeCampaign() {
     const C = camp();
     renderProfile();
+    renderHomeDaily();
     $("campaignPanel").hidden = !campaignAvailable();
     if (!campaignAvailable()) return;
     const progress = loadProgress();
@@ -1870,10 +1878,14 @@
   function fillGoalsLive() {
     const C = camp();
     const mission = runMission();
-    if (!C || !mission) return;
+    if (!mission) return;
     const live = app.run.live || { rounds: 0, goal: false, stars: [] };
-    const chapter = C.CHAPTERS.findIndex((c) => c.id === mission.chapter);
-    $("goalsChapter").textContent = t("camp.chapter", { n: chapter + 1, title: L(C.CHAPTERS[chapter].title) });
+    if (app.run.daily) {
+      $("goalsChapter").textContent = t("daily.eyebrow", { date: dayName(app.run.daily.date) });
+    } else {
+      const chapter = C.CHAPTERS.findIndex((c) => c.id === mission.chapter);
+      $("goalsChapter").textContent = t("camp.chapter", { n: chapter + 1, title: L(C.CHAPTERS[chapter].title) });
+    }
     $("goalsTitle").textContent = L(mission.title);
     fillGoals($("goalsGoal"), [[mission.goal.text, live.goal]]);
     fillGoals($("goalsStars"), mission.stars.map((star, i) => [star.text, !!live.stars[i]]));
@@ -1896,7 +1908,8 @@
     const mission = runMission();
     const result = app.run && app.run.result;
     if (!mission || !result) return;
-    $("campResultTitle").textContent = t(result.goal ? "camp.won" : "camp.lost");
+    const day = app.run.daily ? app.run.daily.date : null;
+    $("campResultTitle").textContent = t(day ? (result.goal ? "daily.won" : "daily.lost") : result.goal ? "camp.won" : "camp.lost");
     $("campResultTitle").classList.toggle("won", !!result.goal);
     // Tre stelle: quelle prese si accendono una dopo l'altra.
     const got = [result.goal, ...result.stars].filter(Boolean).length;
@@ -1911,10 +1924,17 @@
     $("campResultScore").textContent = t("camp.score", {
       score: num(result.score), margin: (Number(result.margin) > 0 ? "+" : "") + num(result.margin),
     });
+    // In campagna i premi sbloccati, nella sfida del giorno il distintivo appena preso.
     const unlocked = (result.unlocked || []).map((r) => lookName(r.kind, r.value)).filter(Boolean);
-    $("campResultUnlocked").hidden = unlocked.length === 0;
-    $("campResultUnlocked").textContent = unlocked.length ? t("camp.unlocked", { items: unlocked.join(", ") }) : "";
-    $("btnCampNext").hidden = !camp().nextMission(loadProgress(), mission.id);
+    const news = day
+      ? (result.badge ? t("daily.badge_new", { badge: badgeName(result.badge, day.slice(0, 7)) }) : "")
+      : (unlocked.length ? t("camp.unlocked", { items: unlocked.join(", ") }) : "");
+    $("campResultUnlocked").hidden = !news;
+    $("campResultUnlocked").textContent = news;
+    $("btnCampNext").hidden = !!day || !camp().nextMission(loadProgress(), mission.id);
+    $("btnCampShare").hidden = !day;
+    $("btnCampBack").hidden = !!day;
+    $("btnDailyBack").hidden = !day;
   }
 
   /** Il nome scritto in home, una volta sola per tutte le modalita'. */
@@ -1952,15 +1972,17 @@
     });
   }
 
-  /** "Esci" o "Campagna" durante una missione: si torna alla campagna, non alla home. */
+  /** "Esci" o "Campagna" durante una missione: si torna alla campagna (o alla sfida del giorno), non alla home. */
   function leaveMission() {
+    const day = app.run && app.run.daily ? app.run.daily.date : null;
     if (app.link) app.link.close();
     app.link = null;
     app.run = null;
     app.state = null;
     $("campResultOverlay").hidden = true;
     closeGoals();
-    showCampaign();
+    if (day) showDaily(day);
+    else showCampaign();
   }
 
   function openStyle() {
@@ -2010,6 +2032,541 @@
     $("previewTitle").textContent = lookName("title", look.title);
   }
 
+  /* ---------------------------------------------------- sfida del giorno -- */
+
+  // daily.js e' un modulo, come la campagna: c'e' solo nel sito statico e nell'app.
+  const daily = () => window.TRANS_DAILY || null;
+  // Chiavi scritte per intero, come SUIT_KEYS: il test delle lingue le trova.
+  const TIER_KEYS = { bronzo: "daily.tier_bronzo", argento: "daily.tier_argento", oro: "daily.tier_oro", platino: "daily.tier_platino" };
+  const NEXT_KEYS = { bronzo: "daily.next_bronzo", argento: "daily.next_argento", oro: "daily.next_oro", platino: "daily.next_platino" };
+  const DAILY_LEVELS = { normale: "daily.level_normale", esperto: "daily.level_esperto" };
+  const RULE_KEYS = {
+    double: "daily.rule_double", no_hook: "daily.rule_no_hook", first_last: "daily.rule_first_last", hidden_bids: "daily.rule_hidden_bids",
+  };
+  const dailyAvailable = () => !!(daily() && window.TRANS_TRANSPORT);
+
+  function loadDaily() {
+    const D = daily();
+    return D ? D.parseDaily(store.get("daily", "")) : null;
+  }
+
+  function saveDaily(progress) {
+    store.set("daily", JSON.stringify(progress));
+  }
+
+  /** Le sfide gia' preparate nel mese: si tengono per non rifare i conti. */
+  function savedChallenges() {
+    try {
+      const data = JSON.parse(store.get("challenges", "{}"));
+      return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+    } catch {
+      return {};
+    }
+  }
+
+  // Le sfide preparate in questa sessione: se il salvataggio non riesce (memoria
+  // piena, navigazione privata) non si rifanno i conti a ogni apertura.
+  const readyChallenges = new Map();
+
+  function cachedChallenge(date) {
+    const D = daily();
+    if (readyChallenges.has(date)) return readyChallenges.get(date);
+    const saved = savedChallenges();
+    return D && Object.hasOwn(saved, date) ? D.parseChallenge(saved[date], date) : null;
+  }
+
+  function saveChallenge(spec) {
+    // Restano solo quelle del mese in corso: gli altri giorni non si giocano piu'.
+    const month = daily().dateKey().slice(0, 7);
+    const kept = Object.fromEntries(Object.entries(savedChallenges()).filter(([date]) => date.slice(0, 7) === month));
+    kept[spec.date] = spec;
+    store.set("challenges", JSON.stringify(kept));
+  }
+
+  // Una preparazione alla volta per giorno: riaprire la schermata non rifa' i conti.
+  const preparing = new Map();
+
+  /**
+   * La sfida di un giorno: dal salvataggio, o preparata in sottofondo. Con
+   * mainThread false (all'avvio) solo in un worker: se il worker non c'e', null,
+   * e si prepara aprendo la schermata.
+   */
+  function prepareChallenge(date, mainThread = true) {
+    const cached = cachedChallenge(date);
+    if (cached) return Promise.resolve(cached);
+    let job = preparing.get(date);
+    if (!job) {
+      job = daily().computeChallenge(date, { mainThread }).then((spec) => {
+        preparing.delete(date);
+        if (spec) {
+          readyChallenges.set(date, spec);
+          saveChallenge(spec);
+        }
+        return spec;
+      }, (err) => {
+        preparing.delete(date);
+        throw err;
+      });
+      preparing.set(date, job);
+    }
+    return mainThread ? job.then((spec) => spec || prepareChallenge(date, true)) : job;
+  }
+
+  /** Giorno, mese e giorno della settimana nella lingua scelta. */
+  function dateParts(date) {
+    const [year, month, day] = date.split("-").map(Number);
+    const when = new Date(Date.UTC(year, month - 1, day));
+    const format = (options) => new Intl.DateTimeFormat(I18N.lang(), { timeZone: "UTC", ...options }).format(when);
+    return {
+      year,
+      day,
+      month: format({ month: "long" }),
+      monthShort: format({ month: "short" }).replace(".", ""),
+      weekday: format({ weekday: "long" }),
+    };
+  }
+
+  const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+  /** "8 dicembre", "December 8". */
+  function dayName(date) {
+    const p = dateParts(date);
+    return I18N.lang() === "en" ? `${p.month} ${p.day}` : `${p.day} ${p.month}`;
+  }
+
+  /** "Bronzo di dicembre", "December Bronze". */
+  function badgeName(tier, month) {
+    return t("daily.badge_of", { tier: t(TIER_KEYS[tier]), month: dateParts(`${month}-01`).month });
+  }
+
+  /** Come va il mese, in una riga: "Dicembre: 3 di 7 per il bronzo". */
+  function monthLine(status) {
+    const month = capital(dateParts(`${status.month}-01`).month);
+    if (!status.next) return t("daily.all_done", { month });
+    return t(NEXT_KEYS[status.next.tier], { month, have: num(status.next.have), need: num(status.next.need) });
+  }
+
+  /** In home: il foglietto con la data, "Nuova" finche' oggi non hai giocato, e come va il mese. */
+  function renderHomeDaily() {
+    const D = daily();
+    const on = dailyAvailable();
+    $("dailyPanel").hidden = !on;
+    // Con la sfida i riquadri di "Da solo" sono quattro, due per riga.
+    $("soloPanel").classList.toggle("quad", on);
+    $("soloPanel").classList.toggle("trio", !!window.TRANS_TRANSPORT && !on);
+    if (!on) return;
+    const today = D.dateKey();
+    const progress = loadDaily();
+    const parts = dateParts(today);
+    $("dailySlipMonth").textContent = parts.monthShort;
+    $("dailySlipDay").textContent = String(parts.day);
+    $("dailyNew").hidden = !!progress.days[today];
+    $("dailyMini").textContent = monthLine(D.monthStatus(progress, today.slice(0, 7)));
+  }
+
+  function showDaily(date = null) {
+    if (!dailyAvailable()) return;
+    app.view = "daily";
+    app.dailyDay = date;
+    showScreen("daily");
+    renderDaily();
+  }
+
+  /** Il biglietto del giorno scelto, il mese, il distintivo da prendere e il risultato da condividere. */
+  function renderDaily() {
+    const D = daily();
+    if (!D) return;
+    const today = D.dateKey();
+    // A mezzanotte, o tornando un altro giorno, il giorno scelto puo' non valere piu'.
+    if (!app.dailyDay || !D.playable(app.dailyDay, today)) app.dailyDay = today;
+    const date = app.dailyDay;
+    const progress = loadDaily();
+    renderTicket(date, progress);
+    renderMonth(today, date, progress);
+    const status = D.monthStatus(progress, today.slice(0, 7));
+    $("dailyNext").textContent = monthLine(status);
+    $("dailyBar").style.width = status.next ? Math.round((100 * Math.min(status.next.have, status.next.need)) / status.next.need) + "%" : "100%";
+    $("dailyMedal").className = "mini-medal " + (status.next ? status.next.tier : "platino");
+    const best = progress.days[date] && progress.days[date].best;
+    $("dailyShare").hidden = !best;
+    if (best) {
+      $("dailyShareLabel").textContent = t("daily.share_label", { date: date === today ? t("daily.today") : dayName(date) });
+      $("dailyShareText").textContent = D.shareText(date, best, I18N.lang());
+    }
+  }
+
+  // Le etichette dei round speciali come le scrive il motore: le traduce I18N.engine.
+  const ROUND_LABELS = { blind: "BUIO", no_trump: "NO BRISCOLA", misere: "A PERDERE" };
+
+  /** Quello che cambia al tavolo quel giorno: la regola, il round speciale, la carta col sigillo. */
+  function dailyNotes(spec, mission) {
+    const notes = [];
+    if (spec.rule) {
+      const kind = modifierKind(spec.rule);
+      if (kind === "trump") {
+        notes.push(t("daily.rule", { rule: t("daily.rule_trump", { suit: t(SUIT_KEYS[spec.rule.slice(6)]) }) }));
+      } else {
+        notes.push(`${t("daily.rule", { rule: t(RULE_KEYS[kind]) })} (${t(modifierText(spec.rule)[1])})`);
+      }
+    }
+    spec.schedule.forEach(([, kind], i) => {
+      if (ROUND_LABELS[kind]) notes.push(t("daily.special_round", { n: i + 1, kind: tr(ROUND_LABELS[kind]) }));
+    });
+    return [...notes, ...missionNotes(mission)];
+  }
+
+  function renderTicket(date, progress) {
+    const D = daily();
+    const parts = dateParts(date);
+    $("ticketWeekday").textContent = parts.weekday;
+    $("ticketDay").textContent = String(parts.day);
+    $("ticketMonth").textContent = parts.month;
+    const spec = cachedChallenge(date);
+    $("ticketWait").hidden = !!spec;
+    $("ticketGoals").hidden = !spec;
+    $("btnDailyPlay").disabled = !spec;
+    if (!spec) {
+      // Si prepara (in un worker, se c'e'): intanto il biglietto dice che arriva.
+      $("ticketTitle").textContent = "";
+      $("ticketMeta").textContent = "";
+      $("ticketWait").textContent = t("daily.wait");
+      prepareChallenge(date).then(
+        () => { if (!$("screenDaily").hidden && app.dailyDay === date) renderDaily(); },
+        () => { if (app.dailyDay === date) $("ticketWait").textContent = t("daily.failed"); },
+      );
+      return;
+    }
+    const mission = D.dailyMission(spec);
+    const saved = progress.days[date];
+    $("ticketTitle").textContent = L(mission.title);
+    $("ticketMeta").textContent = t("daily.meta", {
+      rounds: num(spec.schedule.length), count: num(spec.opponents.length), level: t(DAILY_LEVELS[spec.opponents[0][1]]),
+    });
+    fillGoals($("ticketGoal"), [[mission.goal.text, !!(saved && saved.done)]]);
+    fillGoals($("ticketStars"), mission.stars.map((star, i) => [star.text, !!(saved && saved.stars[i])]));
+    const notes = dailyNotes(spec, mission);
+    const list = $("ticketNotes");
+    list.innerHTML = "";
+    for (const note of notes) {
+      const li = document.createElement("li");
+      li.textContent = note;
+      list.appendChild(li);
+    }
+    list.hidden = notes.length === 0;
+    $("btnDailyPlay").textContent = t(saved ? "daily.retry" : "daily.play");
+  }
+
+  /** Il calendario del mese: i giorni giocati con le stelle, oggi in evidenza, i giorni dopo spenti. */
+  function renderMonth(today, selected, progress) {
+    const D = daily();
+    const month = today.slice(0, 7);
+    const parts = dateParts(today);
+    $("monthTitle").textContent = `${capital(parts.month)} ${parts.year}`;
+    const week = $("monthWeek");
+    week.innerHTML = "";
+    for (const letter of t("daily.week").split(" ")) {
+      const span = document.createElement("span");
+      span.textContent = letter;
+      week.appendChild(span);
+    }
+    const grid = $("monthGrid");
+    grid.innerHTML = "";
+    const [year, m] = month.split("-").map(Number);
+    const offset = (new Date(Date.UTC(year, m - 1, 1)).getUTCDay() + 6) % 7; // da lunedi'
+    for (let i = 0; i < offset; i++) grid.appendChild(document.createElement("span"));
+    for (const date of D.monthDays(month)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const saved = progress.days[date];
+      const stars = D.dayStars(progress, date);
+      const later = date > today;
+      btn.className = "day" + (saved ? " played" : "") + (date === today ? " today" : "") + (date === selected ? " selected" : "");
+      btn.disabled = later;
+      const n = document.createElement("span");
+      n.className = "day-n";
+      n.textContent = String(Number(date.slice(8)));
+      const marks = document.createElement("span");
+      marks.className = "day-stars";
+      marks.textContent = saved ? "★".repeat(stars) + "☆".repeat(3 - stars) : "";
+      btn.append(n, marks);
+      btn.setAttribute("aria-label", `${dayName(date)}, ${saved ? t("camp.stars_label", { n: stars }) : t(later ? "daily.not_yet" : "daily.not_played")}`);
+      btn.setAttribute("aria-pressed", String(date === selected));
+      btn.onclick = () => {
+        app.dailyDay = date;
+        renderDaily();
+      };
+      grid.appendChild(btn);
+    }
+  }
+
+  /** La sfida si gioca nella pagina, come le missioni: stesse carte e stessi bot a ogni tentativo. */
+  function startDaily(date) {
+    const D = daily();
+    if (!dailyAvailable() || !D.playable(date, D.dateKey())) return false;
+    const spec = cachedChallenge(date);
+    if (!spec) return false;
+    $("campResultOverlay").hidden = true;
+    closeBadges();
+    closeGoals();
+    if (app.link) app.link.close();
+    const mission = D.dailyMission(spec);
+    app.run = { mission: mission.id, daily: spec, dailyMission: mission, result: null, live: null };
+    app.state = null;
+    app.wantConnection = false;
+    app.offline = false;
+    const name = homeName() || app.name || t("camp.you");
+    app.link = window.TRANS_TRANSPORT.create({
+      daily: spec,
+      onOpen: () => send({ type: "join", room: null, name, player_id: null, secret: null, look: visibleLook() }),
+      onMessage: handleMessage,
+      onClose: (reason) => {
+        if (!reason || !reason.fatal) return;
+        toast(reason.message ? tr(reason.message) : t("conn.closed"));
+        leaveMission();
+      },
+    });
+    return true;
+  }
+
+  /** L'esito della sfida: si salva subito (stelle, partita migliore, distintivo), poi si mostra. */
+  function dailyResult(msg) {
+    const D = daily();
+    const evaluation = { goal: msg.goal === true, stars: Array.isArray(msg.stars) ? msg.stars.map((s) => s === true) : [] };
+    const squares = Array.isArray(msg.squares) ? msg.squares.map((s) => s === true) : [];
+    const { progress, badge } = D.recordDaily(loadDaily(), app.run.daily.date, evaluation, squares, Number(msg.score), D.dateKey());
+    saveDaily(progress);
+    app.run.result = { ...msg, ...evaluation, badge };
+    fillMissionResult();
+    if (app.state) render();
+  }
+
+  /** Il risultato da condividere: col menu del telefono dove il browser lo permette, se no si copia. */
+  async function shareDay(date) {
+    const D = daily();
+    const saved = D && loadDaily().days[date];
+    if (!saved || !saved.best) return;
+    const text = D.shareText(date, saved.best, I18N.lang());
+    if (navigator.share) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return; // chiuso senza scegliere: va bene cosi'
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(t("daily.copied"));
+    } catch {
+      prompt(t("daily.copy_prompt"), text);
+    }
+  }
+
+  /* --- la bacheca dei distintivi --- */
+
+  // I colori di ogni distintivo (nastro, metallo, campo, inchiostro, luce, perline,
+  // foglie), dalla direzione artistica della Fase 1. Il nastro riprende i panni.
+  const MEDALS = {
+    bronzo: { rb: "#7a2434", rs: "#c4912b", rc: "#e8c462", metal: ["#5a3418", "#c98a4b", "#8a5426", "#f0b27a", "#7a4520", "#d69a5c", "#5a3418"],
+      field: ["#d79a5f", "#8a5426"], ink: "#4a2a12", hl: "#ffd9ae", bead: "#f3c08b", leaf: "#b77a40", iri: 0 },
+    argento: { rb: "#1f3f70", rs: "#dfe3ea", rc: "#9fb0c8", metal: ["#5d6570", "#e6e9ee", "#9aa3ad", "#ffffff", "#8a939e", "#d5dae0", "#5d6570"],
+      field: ["#f2f4f7", "#9aa3ad"], ink: "#3e4650", hl: "#ffffff", bead: "#ffffff", leaf: "#b8c0c9", iri: 0 },
+    oro: { rb: "#1f7351", rs: "#e8c462", rc: "#0d3a2a", metal: ["#9a6a15", "#f2d67a", "#c4912b", "#fff2ad", "#b78722", "#f5da83", "#a5741a"],
+      field: ["#fbe7a1", "#c4912b"], ink: "#5e3d05", hl: "#fff6cf", bead: "#fff2ad", leaf: "#d9b04f", iri: 0 },
+    platino: { rb: "#15151a", rs: "#dfe7f1", rc: "#e8c462", metal: ["#5e6a78", "#dfe7f1", "#a7b4c4", "#ffffff", "#c7d3e3", "#eef3fa", "#8592a3"],
+      field: ["#f7faff", "#b4c0cf"], ink: "#3d4656", hl: "#ffffff", bead: "#ffffff", leaf: "#c9d4e2", iri: 1 },
+  };
+
+  // Il motivo di ogni mese, da gennaio: tratto e puntini (su 24x24).
+  const MONTH_MOTIFS = [
+    ["M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5", ""],
+    ["M3 9c3-2 6-2 9 0 3-2 6-2 9 0 0 4-2 7-5 7-2 0-3-1.5-4-3-1 1.5-2 3-4 3-3 0-5-3-5-7zM7 11.5h2.5M14.5 11.5H17", ""],
+    ["M5 20C9 15 13 11 19 5M12 12l-3-1M15 9l1 3", "M8 11h.01M10 14h.01M13 10h.01M16 7h.01M17 12h.01M12 16h.01"],
+    ["M2 7c5 0 8 3 10 6 2-3 5-6 10-6-4 2-6 5-7 9l-3-2-3 2c-1-4-3-7-7-9z", ""],
+    ["M12 21v-7M12 14c-3 0-5-2-5-5 0-2 2-4 5-4s5 2 5 4c0 3-2 5-5 5zM12 5c-1 2-1 4 0 5 1-1 1-3 0-5M9 18c-2 0-3-1-4-3 2 0 3 1 4 3zM15 18c2 0 3-1 4-3-2 0-3 1-4 3z", ""],
+    ["M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1", ""],
+    ["M2 15c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3M2 19.5c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3M13 9c0-3 2.5-5 6-5", ""],
+    ["M3 9a9 9 0 0 0 18 0zM5.5 9a6.5 6.5 0 0 0 13 0", "M9 12.5h.01M12 14.5h.01M15 12.5h.01"],
+    ["M12 8V3M12 4c2-1 4-1 5 1", "M8 9h.01M12 9h.01M16 9h.01M10 12.5h.01M14 12.5h.01M12 16h.01"],
+    ["M5 19C5 10 10 5 19 5c0 9-5 14-14 14zM5 19l9-9", ""],
+    ["M12 4c4 3 7 6 7 10a7 7 0 0 1-14 0c0-4 3-7 7-10zM6 15.5c3 1.5 9 1.5 12 0", ""],
+    ["M9 13l1.2 2.6 2.8.3-2.1 1.9.6 2.8L9 19.2l-2.5 1.4.6-2.8L5 15.9l2.8-.3zM13 11c3-2 5-4 8-8M14.5 14c2.5-1 4.5-2.5 6.5-5M11 9c1.5-2 3-4 4-6", ""],
+  ];
+
+  /** Il motivo del mese, per un medaglione piccolo. */
+  function motifSvg(index) {
+    const [line, dots] = MONTH_MOTIFS[index];
+    return '<svg class="motif" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      `<path d="${line}" stroke-width="1.6"/>` + (dots ? `<path d="${dots}" stroke-width="3.2"/>` : "") + "</svg>";
+  }
+
+  let laurel = null;
+  /** I due rami d'alloro attorno al campo: si calcolano una volta. */
+  function laurelPaths() {
+    if (laurel) return laurel;
+    const f = (n) => n.toFixed(1);
+    const cx = 100, cy = 174, r = 46;
+    const branch = (from, to, count) => {
+      let leaves = "";
+      for (let i = 0; i < count; i++) {
+        const th = ((from + ((to - from) * i) / (count - 1)) * Math.PI) / 180;
+        const s = to > from ? 1 : -1;
+        const bx = cx + r * Math.cos(th), by = cy + r * Math.sin(th);
+        const tx = -Math.sin(th) * s, ty = Math.cos(th) * s, nx = Math.cos(th), ny = Math.sin(th);
+        const len = 11 - i * 0.6, w = 4;
+        for (const side of [1, -1]) {
+          const phi = ((42 * Math.PI) / 180) * side;
+          const ux = tx * Math.cos(phi) + nx * Math.sin(phi), uy = ty * Math.cos(phi) + ny * Math.sin(phi);
+          const ex = bx + ux * len, ey = by + uy * len, mx = (bx + ex) / 2, my = (by + ey) / 2, px = -uy * w, py = ux * w;
+          leaves += `M${f(bx)} ${f(by)}Q${f(mx + px)} ${f(my + py)} ${f(ex)} ${f(ey)}Q${f(mx - px)} ${f(my - py)} ${f(bx)} ${f(by)}Z`;
+        }
+      }
+      const a = (from * Math.PI) / 180, b = (to * Math.PI) / 180;
+      const stem = `M${f(cx + r * Math.cos(a))} ${f(cy + r * Math.sin(a))}A${r} ${r} 0 0 ${to > from ? 1 : 0} ${f(cx + r * Math.cos(b))} ${f(cy + r * Math.sin(b))}`;
+      return { leaves, stem };
+    };
+    const left = branch(102, 192, 6), right = branch(78, -12, 6);
+    laurel = { stems: left.stem + right.stem, leaves: left.leaves + right.leaves };
+    return laurel;
+  }
+
+  /** La medaglia del mese in grande: nastro, metallo, perline, alloro, mese e anno, motivo. */
+  function medalSvg(tier, month, label) {
+    const c = MEDALS[tier];
+    const index = Number(month.slice(5, 7)) - 1;
+    const [line, dots] = MONTH_MOTIFS[index];
+    const arc = `${dateParts(`${month}-01`).month} · ${month.slice(0, 4)}`.toUpperCase();
+    const { stems, leaves } = laurelPaths();
+    const ribbon = [[0, "rb"], [0.17, "rb"], [0.17, "rs"], [0.24, "rs"], [0.24, "rb"], [0.45, "rb"], [0.45, "rc"], [0.55, "rc"],
+      [0.55, "rb"], [0.76, "rb"], [0.76, "rs"], [0.83, "rs"], [0.83, "rb"], [1, "rb"]]
+      .map(([at, key]) => `<stop offset="${at}" stop-color="${c[key]}"/>`).join("");
+    const metal = c.metal.map((color, i) => `<stop offset="${[0, 0.18, 0.36, 0.52, 0.68, 0.84, 1][i]}" stop-color="${color}"/>`).join("");
+    const motif = (color, width, shift) => `<g transform="translate(${77 - shift} ${156 - shift}) scale(1.9)" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${shift ? "" : ' opacity=".8"'}>` +
+      `<path d="${line}"/>${dots ? `<path d="${dots}" stroke-width="${width * 2}"/>` : ""}</g>`;
+    const text = (fill, move) => `<text font-family="Bodoni Moda, Georgia, serif" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="${fill}"${move}>` +
+      `<textPath href="#mArc" startOffset="50%" text-anchor="middle">${escapeHtml(arc)}</textPath></text>`;
+    return `<svg viewBox="0 0 200 256" role="img" aria-label="${escapeHtml(label)}"><defs>` +
+      `<linearGradient id="mRib" x1="0" y1="0" x2="1" y2="0">${ribbon}</linearGradient>` +
+      '<linearGradient id="mShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>' +
+      `<linearGradient id="mMetal" x1="0" y1="0" x2="1" y2="1">${metal}</linearGradient>` +
+      '<linearGradient id="mIri" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b7a6ff" stop-opacity=".4"/><stop offset=".35" stop-color="#9ff3e1" stop-opacity=".28"/><stop offset=".7" stop-color="#ffd6f0" stop-opacity=".32"/><stop offset="1" stop-color="#a6c8ff" stop-opacity=".34"/></linearGradient>' +
+      `<radialGradient id="mField" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="${c.field[0]}"/><stop offset="1" stop-color="${c.field[1]}"/></radialGradient>` +
+      '<path id="mArc" d="M48 174 A52 52 0 0 1 152 174"/></defs>' +
+      '<polygon points="64,0 136,0 136,80 100,100 64,80" fill="url(#mRib)"/>' +
+      '<polygon points="64,0 136,0 136,80 100,100 64,80" fill="url(#mShade)"/>' +
+      '<circle cx="100" cy="99" r="8" fill="none" stroke="url(#mMetal)" stroke-width="4"/>' +
+      '<circle cx="100" cy="174" r="74" fill="url(#mMetal)"/>' +
+      (c.iri ? '<circle cx="100" cy="174" r="74" fill="url(#mIri)"/>' : "") +
+      `<circle cx="100" cy="174" r="73.2" fill="none" stroke="${c.ink}" stroke-opacity=".55" stroke-width="1.5"/>` +
+      `<circle cx="100" cy="174" r="66" fill="none" stroke="${c.bead}" stroke-width="4.6" stroke-linecap="round" stroke-dasharray="0.1 8.2"/>` +
+      `<circle cx="100" cy="174" r="59" fill="url(#mField)" stroke="${c.hl}" stroke-opacity=".75" stroke-width="1.2"/>` +
+      `<path d="${stems}" fill="none" stroke="${c.ink}" stroke-width="1.6" stroke-linecap="round"/>` +
+      `<path d="${leaves}" fill="${c.leaf}" stroke="${c.ink}" stroke-width=".7"/>` +
+      text(c.hl, ' transform="translate(.6 .8)"') + text(c.ink, "") +
+      motif(c.hl, 1.9, 0) + motif(c.ink, 1.5, 1) +
+      '<ellipse cx="72" cy="140" rx="36" ry="10" transform="rotate(-38 72 140)" fill="#fff" opacity=".2"/></svg>';
+  }
+
+  /**
+   * Il distintivo di un mese nella bacheca: preso, in corso, mancato, prima che
+   * la sfida esistesse o ancora da venire. Il mese senza distintivo resta in
+   * rilievo, senza rimproveri.
+   */
+  function badgeInfo(progress, month, today) {
+    const D = daily();
+    const current = today.slice(0, 7);
+    if (month < D.FIRST_MONTH) return { look: "before", caption: t("daily.badge_before"), detail: t("daily.badge_before_long") };
+    if (month > current) return { look: "future", caption: t("daily.badge_later"), detail: t("daily.badge_future") };
+    const status = D.monthStatus(progress, month);
+    if (status.tier) {
+      const earned = status.earned[status.tier];
+      const stats = t("daily.badge_stats", { done: num(status.done), stars: num(status.stars) });
+      return {
+        look: status.tier, tier: status.tier, caption: t(TIER_KEYS[status.tier]),
+        detail: earned ? `${stats} · ${t("daily.badge_on", { date: dayName(earned) })}` : stats,
+      };
+    }
+    if (month === current) {
+      return {
+        look: "progress", tier: status.next.tier, share: status.next.have / status.next.need,
+        caption: t("daily.badge_progress", { have: num(status.next.have), need: num(status.next.need) }),
+        detail: monthLine(status),
+      };
+    }
+    return { look: "none", caption: t("daily.badge_none"), detail: t("daily.badge_missed", { done: num(status.done) }) };
+  }
+
+  function openBadges() {
+    const D = daily();
+    if (!D) return;
+    const today = D.dateKey();
+    app.badgeYear = Number(today.slice(0, 4));
+    app.badgeMonth = today.slice(0, 7);
+    renderBadges();
+    $("badgesOverlay").hidden = false;
+  }
+
+  function closeBadges() {
+    $("badgesOverlay").hidden = true;
+  }
+
+  /** Cambiando anno si guarda il mese piu' recente che ha senso: quello di oggi, o dicembre. */
+  function badgeYear(step) {
+    const today = daily().dateKey();
+    app.badgeYear += step;
+    app.badgeMonth = app.badgeYear === Number(today.slice(0, 4)) ? today.slice(0, 7) : `${app.badgeYear}-12`;
+    renderBadges();
+  }
+
+  function renderBadges() {
+    const D = daily();
+    if (!D) return;
+    const today = D.dateKey();
+    const first = Number(D.FIRST_MONTH.slice(0, 4));
+    const now = Number(today.slice(0, 4));
+    const year = Math.min(Math.max(app.badgeYear || now, first), now);
+    app.badgeYear = year;
+    if (!app.badgeMonth || !app.badgeMonth.startsWith(`${year}-`)) app.badgeMonth = year === now ? today.slice(0, 7) : `${year}-12`;
+    $("badgesYear").textContent = String(year);
+    $("btnYearPrev").disabled = year <= first;
+    $("btnYearNext").disabled = year >= now;
+    const progress = loadDaily();
+    const grid = $("badgesGrid");
+    grid.innerHTML = "";
+    for (let i = 0; i < 12; i++) {
+      const month = `${year}-${String(i + 1).padStart(2, "0")}`;
+      const info = badgeInfo(progress, month, today);
+      const name = capital(dateParts(`${month}-01`).month);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `badge-cell ${info.look}` + (month === app.badgeMonth ? " selected" : "");
+      // Il mese in corso: un anello che si riempie verso il prossimo distintivo.
+      const ring = info.look === "progress"
+        ? `<svg class="ring" viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="26" pathLength="100" stroke-dasharray="${Math.round(100 * info.share)} 100"/></svg>`
+        : "";
+      btn.innerHTML = `<span class="badge-disc">${ring}${motifSvg(i)}</span>` +
+        `<span class="badge-month">${escapeHtml(name)}</span><span class="badge-caption">${escapeHtml(info.caption)}</span>`;
+      btn.setAttribute("aria-label", `${name}: ${info.caption}`);
+      btn.setAttribute("aria-pressed", String(month === app.badgeMonth));
+      btn.onclick = () => {
+        app.badgeMonth = month;
+        renderBadges();
+      };
+      grid.appendChild(btn);
+    }
+    // Il mese scelto in grande: la medaglia presa, o in rilievo quella che manca.
+    const month = app.badgeMonth;
+    const info = badgeInfo(progress, month, today);
+    const title = info.tier && info.look !== "progress"
+      ? badgeName(info.tier, month)
+      : `${capital(dateParts(`${month}-01`).month)} ${month.slice(0, 4)}`;
+    const big = $("badgeBig");
+    big.className = "badge-big" + (info.look === info.tier ? "" : " unearned");
+    big.innerHTML = medalSvg(info.tier || "bronzo", month, title);
+    $("badgeName").textContent = title;
+    $("badgeCaption").textContent = info.detail;
+  }
+
   /* -------------------------------------------------------------- init -- */
 
   function wire() {
@@ -2040,8 +2597,6 @@
     // La Partita speciale vive solo nel tavolo della pagina: col server Python non c'e'.
     $("btnSpecialGame").hidden = !window.TRANS_TRANSPORT;
     $("btnSpecialGame").onclick = () => startOffline(true);
-    // Tre riquadri affiancati: sul telefono l'icona va sopra il titolo.
-    $("soloPanel").classList.toggle("trio", !!window.TRANS_TRANSPORT);
     $("btnSpecialOpen").onclick = openSpecial;
     $("btnCloseSpecial").onclick = () => { $("specialOverlay").hidden = true; };
     $("specialOverlay").onclick = (e) => { if (e.target === $("specialOverlay")) $("specialOverlay").hidden = true; };
@@ -2077,7 +2632,15 @@
     $("btnMissionStart").onclick = () => { if (pendingMission) startMission(pendingMission); };
     $("btnMissionCancel").onclick = closeMission;
     $("missionOverlay").onclick = (e) => { if (e.target === $("missionOverlay")) closeMission(); };
-    $("btnCampRetry").onclick = () => { if (app.run) startMission(app.run.mission); };
+    $("btnCampRetry").onclick = () => {
+      if (!app.run) return;
+      // La sfida di un giorno ormai passato (dopo mezzanotte, a fine mese) non si rigioca.
+      if (app.run.daily) {
+        if (!startDaily(app.run.daily.date)) leaveMission();
+      } else {
+        startMission(app.run.mission);
+      }
+    };
     $("btnCampNext").onclick = () => {
       const C = camp();
       const next = app.run && C ? C.nextMission(loadProgress(), app.run.mission) : null;
@@ -2085,6 +2648,22 @@
       if (next) openMission(next.id);
     };
     $("btnCampBack").onclick = leaveMission;
+
+    // Sfida del giorno: anche lei c'e' solo dove il tavolo vive nella pagina.
+    $("btnDaily").onclick = () => showDaily();
+    $("btnDailyHome").onclick = showHomeView;
+    // Dopo mezzanotte il giorno sul biglietto puo' non valere piu': si torna a oggi.
+    $("btnDailyPlay").onclick = () => { if (app.dailyDay && !startDaily(app.dailyDay)) renderDaily(); };
+    $("btnDailyShare").onclick = () => { if (app.dailyDay) shareDay(app.dailyDay); };
+    $("btnCampShare").onclick = () => { if (app.run && app.run.daily) shareDay(app.run.daily.date); };
+    $("btnDailyBack").onclick = leaveMission;
+    $("btnBadges").onclick = openBadges;
+    $("btnCloseBadges").onclick = closeBadges;
+    $("badgesOverlay").onclick = (e) => { if (e.target === $("badgesOverlay")) closeBadges(); };
+    $("btnYearPrev").onclick = () => badgeYear(-1);
+    $("btnYearNext").onclick = () => badgeYear(1);
+    // La sfida di oggi si prepara in sottofondo (solo in un worker): aprendola e' gia' pronta.
+    if (dailyAvailable()) setTimeout(() => prepareChallenge(daily().dateKey(), false).catch(() => {}), 1500);
 
     $("btnCopyLink").onclick = async () => {
       // Nell'app l'indirizzo della pagina e' https://localhost: il link da
@@ -2125,6 +2704,8 @@
       if (!$("screenCampaign").hidden) renderCampaign();
       if (!$("missionOverlay").hidden && pendingMission) openMission(pendingMission);
       if (!$("styleOverlay").hidden) fillStyle();
+      if (!$("screenDaily").hidden) renderDaily();
+      if (!$("badgesOverlay").hidden) renderBadges();
       fillMissionResult();
     });
     $("btnBlock").onclick = toggleBlocked;
@@ -2162,6 +2743,7 @@
         closeMission();
         $("styleOverlay").hidden = true;
         $("specialOverlay").hidden = true;
+        closeBadges();
         cancelBid();
         cancelMatto();
         return;

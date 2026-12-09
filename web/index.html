@@ -95,6 +95,19 @@
               </span>
             </button>
           </div>
+          <!-- La sfida del giorno: il foglietto del calendario con la data di oggi. -->
+          <div class="solo-cell" id="dailyPanel" hidden>
+            <button class="tile" id="btnDaily" type="button">
+              <span class="day-slip" aria-hidden="true">
+                <span class="day-slip-month" id="dailySlipMonth"></span>
+                <span class="day-slip-day" id="dailySlipDay"></span>
+              </span>
+              <span class="tile-copy">
+                <span class="tile-title"><span data-i18n="daily.title">Sfida del giorno</span> <span class="tile-pill" id="dailyNew" data-i18n="daily.new" hidden>Nuova</span></span>
+                <span class="tile-sub" id="dailyMini"></span>
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -136,6 +149,72 @@
     <div class="camp-rewards">
       <h3 data-i18n="camp.rewards">Premi</h3>
       <ul id="campRewards"></ul>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------- SFIDA DEL GIORNO -->
+  <!-- A sinistra il biglietto del giorno scelto, a destra il mese: i giorni
+       passati si recuperano, il distintivo del mese e il risultato da condividere. -->
+  <section id="screenDaily" class="screen daily" hidden>
+    <div class="camp-head">
+      <button class="ghost back-btn" id="btnDailyHome" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <span data-i18n="camp.home">Home</span>
+      </button>
+      <h2 data-i18n="daily.title">Sfida del giorno</h2>
+      <button class="ghost back-btn" id="btnBadges" type="button" aria-haspopup="dialog" aria-label="Distintivi" data-i18n-attr="aria-label:daily.badges">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l2 5M16 3l-2 5M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"/></svg>
+        <span data-i18n="daily.badges">Distintivi</span>
+      </button>
+    </div>
+    <div class="daily-body">
+      <article class="ticket" id="dailyTicket" aria-labelledby="ticketTitle">
+        <div class="ticket-stub">
+          <span class="stub-weekday" id="ticketWeekday"></span>
+          <span class="stub-day" id="ticketDay"></span>
+          <span class="stub-month" id="ticketMonth"></span>
+        </div>
+        <div class="ticket-main">
+          <span class="ticket-eyebrow" data-i18n="daily.same_cards">Stesse carte per tutti</span>
+          <h3 id="ticketTitle"></h3>
+          <p class="ticket-meta" id="ticketMeta"></p>
+          <p class="ticket-wait status" id="ticketWait" data-i18n="daily.wait" hidden>Preparo la sfida…</p>
+          <div class="ticket-goals" id="ticketGoals">
+            <span class="ticket-eyebrow" data-i18n="camp.goal">Obiettivo</span>
+            <ul class="mission-goals" id="ticketGoal"></ul>
+            <span class="ticket-eyebrow" data-i18n="camp.bonus">Stelle bonus</span>
+            <ul class="mission-goals" id="ticketStars"></ul>
+            <ul class="ticket-notes" id="ticketNotes"></ul>
+          </div>
+          <button class="primary" id="btnDailyPlay" type="button" data-i18n="daily.play">Gioca la sfida</button>
+        </div>
+      </article>
+      <div class="daily-side">
+        <div class="month-card">
+          <div class="month-head">
+            <span class="month-title" id="monthTitle"></span>
+            <span class="month-hint" data-i18n="daily.recover">i giorni passati si recuperano</span>
+          </div>
+          <div class="month-week" id="monthWeek" aria-hidden="true"></div>
+          <div class="month-grid" id="monthGrid"></div>
+        </div>
+        <div class="daily-goal">
+          <span class="mini-medal" id="dailyMedal" aria-hidden="true"></span>
+          <span class="daily-goal-copy">
+            <span id="dailyNext"></span>
+            <span class="tile-progress" aria-hidden="true"><span id="dailyBar"></span></span>
+          </span>
+        </div>
+        <div class="daily-share" id="dailyShare" hidden>
+          <span class="daily-share-copy">
+            <span class="month-hint" id="dailyShareLabel"></span>
+            <span class="share-text" id="dailyShareText"></span>
+          </span>
+          <button class="ghost icon-btn" id="btnDailyShare" type="button" aria-label="Condividi" data-i18n-attr="aria-label:daily.share">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6"/></svg>
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -326,8 +405,38 @@
     <div class="end-actions">
       <button class="primary" id="btnCampRetry" type="button" data-i18n="camp.retry">Riprova</button>
       <button class="primary" id="btnCampNext" type="button" data-i18n="camp.next">Prossima missione</button>
+      <button class="primary" id="btnCampShare" type="button" data-i18n="daily.share" hidden>Condividi</button>
       <button class="ghost" id="btnCampBack" type="button" data-i18n="camp.back">Campagna</button>
+      <button class="ghost" id="btnDailyBack" type="button" data-i18n="daily.title" hidden>Sfida del giorno</button>
     </div>
+  </div>
+</div>
+
+<!-- I distintivi della sfida del giorno: un medaglione per mese, quello scelto in grande. -->
+<div class="overlay" id="badgesOverlay" hidden>
+  <div class="dialog wide-dialog scrollable badges-sheet" role="dialog" aria-labelledby="badgesTitle">
+    <div class="badges-head">
+      <h2 id="badgesTitle" data-i18n="daily.badges">Distintivi</h2>
+      <div class="year-nav">
+        <button class="ghost icon-btn" id="btnYearPrev" type="button" aria-label="Anno prima" data-i18n-attr="aria-label:daily.year_prev">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <span class="badges-year" id="badgesYear"></span>
+        <button class="ghost icon-btn" id="btnYearNext" type="button" aria-label="Anno dopo" data-i18n-attr="aria-label:daily.year_next">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="badges-body">
+      <div class="badges-grid" id="badgesGrid"></div>
+      <p class="dialog-sub badges-hint" data-i18n="daily.badges_hint">Ogni mese ha il suo distintivo: bronzo con 7 sfide riuscite, argento con 15, oro con tutte, platino con tutte a tre stelle. I giorni persi si recuperano fino alla fine del mese.</p>
+      <div class="badge-detail" id="badgeDetail">
+        <div class="badge-big" id="badgeBig"></div>
+        <h3 id="badgeName"></h3>
+        <p class="dialog-sub" id="badgeCaption"></p>
+      </div>
+    </div>
+    <button class="primary" id="btnCloseBadges" type="button" data-i18n="rules.close">Chiudi</button>
   </div>
 </div>
 

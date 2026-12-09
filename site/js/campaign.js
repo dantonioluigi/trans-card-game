@@ -999,22 +999,32 @@ export function cleanEquipped(raw, progress) {
 // rivincita o ritorno in lobby dal tavolo (li fa la schermata della campagna).
 const NOT_IN_A_MISSION = new Set(["add_bot", "remove_player", "set_mode", "set_special", "start", "rematch", "new_game"]);
 
-/**
- * Come localTable (room.js): un tavolo nella pagina, senza rete. Al "join" siede
- * chi gioca, aggiunge gli avversari della missione e parte. Durante la partita,
- * quando cambia, manda "campaign_progress" (missionProgress: come stanno andando
- * obiettivo e stelle); a partita finita, dopo l'ultimo stato, "campaign_result"
- * con l'esito.
- */
+/** Il tavolo di una missione della campagna (vedi missionTable). */
 export function campaignTable(handlers, missionId) {
   const mission = MISSIONS.find((m) => m.id === missionId);
   if (!mission) {
     setTimeout(() => handlers.onClose({ fatal: true, message: "missione sconosciuta" }), 0);
     return { send() {}, close() {} };
   }
+  return missionTable(handlers, mission, missionSetup(mission));
+}
+
+/** Round per round, se e' andato bene: dichiarazione centrata, o A PERDERE nessuna presa (o tutte). */
+export const roundMarks = (summary) =>
+  summary.rounds.map((r) => (r.kind === M ? r.tricks === 0 || r.tricks === r.cards : hit(r)));
+
+/**
+ * Come localTable (room.js): un tavolo nella pagina, senza rete, per una missione
+ * della campagna o per la sfida del giorno (daily.js), con le sue opzioni e il suo
+ * generatore per i bot (setup, come da missionSetup). Al "join" siede chi gioca,
+ * aggiunge gli avversari della missione e parte. Durante la partita, quando
+ * cambia, manda "campaign_progress" (missionProgress: come stanno andando
+ * obiettivo e stelle); a partita finita, dopo l'ultimo stato, "campaign_result"
+ * con l'esito e com'e' andato ogni round.
+ */
+export function missionTable(handlers, mission, setup) {
   let table = new Table(newRoomCode());
   table.mode = mission.mode || "fast";
-  const setup = missionSetup(mission);
   table.gameOptions = setup.options;
   table.botRandom = setup.botRandom;
   let reported = false;
@@ -1052,6 +1062,7 @@ export function campaignTable(handlers, missionId) {
       score: summary.score,
       margin: summary.margin,
       won: summary.won,
+      squares: roundMarks(summary),
     });
   }
 
