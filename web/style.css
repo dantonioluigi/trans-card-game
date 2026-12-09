@@ -36,10 +36,17 @@
   --panel-hi: #1b3128;
   --panel-line: #244035;
   --panel-line-hi: #2a4a3c;
+  /* il bordo dei campi di testo: almeno 3:1 sia sul campo sia sul pannello */
+  --field-line: #5f8574;
+  /* le targhette dei giocatori, al tavolo e nell'anteprima di Personalizza */
+  --plate: rgba(5, 16, 12, .82);
+  --plate-line: rgba(227, 195, 119, .22);
   --ink: #eaf3ee;
   --ink-soft: #c3d3ca;
   --ink-dim: #a9bdb3;
   --red: #d0453d;
+  /* il rosso dei semi scritti nel testo: il cuori chiaro, leggibile sul verde scuro */
+  --suit-red: #f08a80;
   --ok: #58c08a;
   --bad: #e0685f;
 
@@ -70,6 +77,8 @@
   --card-face: #efe7d2;
   --card-black: #1b1b1b;
   --card-red: #b8332c;
+  /* le carte che ora non si possono giocare: piu' spente, ma ancora da leggere */
+  --card-blocked: brightness(.82) saturate(.6);
 
   --radius: 16px;
   --shadow: 0 14px 34px rgba(0, 0, 0, .5);
@@ -111,7 +120,7 @@ body {
 button { font-family: inherit; cursor: pointer; }
 h1, h2, h3 { margin: 0 0 .5rem; font-weight: 600; letter-spacing: .01em; }
 h1, h2 { font-family: var(--font-display); }
-.red { color: var(--red); }
+.red { color: var(--suit-red); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* La riga piccola in maiuscoletto sopra i titoli. */
@@ -183,7 +192,7 @@ label { display: block; font-size: .8rem; color: var(--ink-dim); margin: .8rem 0
 input {
   width: 100%; min-height: 44px; padding: .65rem .85rem;
   background: var(--bg-soft); color: var(--ink);
-  border: 1px solid var(--panel-line-hi); border-radius: 12px;
+  border: 1px solid var(--field-line); border-radius: 12px;
   font-size: 1rem; font-family: inherit;
 }
 input::placeholder { color: #6f8a7d; }
@@ -471,8 +480,8 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   max-width: clamp(132px, 17vw, 210px);
   padding: .32rem .75rem .32rem .32rem;
   border-radius: 14px;
-  background: rgba(5, 16, 12, .82);
-  border: 1px solid rgba(227, 195, 119, .22);
+  background: var(--plate);
+  border: 1px solid var(--plate-line);
   box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
   text-align: left; font-size: .8rem;
   transition: border-color .2s, box-shadow .2s;
@@ -599,7 +608,8 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 
 /* --- mano: a ventaglio --- */
 
-.hand-area { flex: none; }
+/* Sopra l'ombra del panno, che altrimenti scurisce «Tocca a te». */
+.hand-area { flex: none; position: relative; z-index: 1; }
 .hand-status {
   text-align: center; color: var(--ink-dim); font-size: .88rem;
   min-height: 1.4em; margin-bottom: .35rem;
@@ -618,7 +628,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   50%      { box-shadow: 0 0 0 6px rgba(227, 195, 119, 0); }
 }
 .suit { color: var(--ink); font-weight: 700; }
-.suit.red { color: #f08a80; }
+.suit.red { color: var(--suit-red); }
 
 .hand {
   display: flex; justify-content: center; align-items: flex-end; min-height: 1px; padding-top: .35rem;
@@ -642,7 +652,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 }
 /* Da tastiera la carta scelta si alza come col mouse, e si vede dove si e'. */
 .hand .card.playable:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-.hand .card.blocked { opacity: .45; filter: saturate(.4); }
+.hand .card.blocked { filter: var(--card-blocked); }
 
 /* La distribuzione: le carte arrivano una dopo l'altra dal mazzo. */
 .hand .card.deal {
@@ -1198,7 +1208,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 .preview-plate {
   display: flex; align-items: center; gap: .5rem; text-align: left;
   padding: .28rem .9rem .28rem .28rem; border-radius: 12px;
-  background: rgba(5, 16, 12, .82); border: 1px solid rgba(227, 195, 119, .35);
+  background: var(--plate); border: 1px solid var(--plate-line);
 }
 .preview-plate .avatar { width: 28px; height: 28px; font-size: .85rem; }
 .preview-copy { display: flex; flex-direction: column; line-height: 1.2; }
@@ -1842,6 +1852,9 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   --panel-hi: #ffffff;
   --panel-line: #e0e0e0;
   --panel-line-hi: #e0e0e0;
+  --field-line: #8a8a8a;
+  --plate: var(--panel);
+  --plate-line: var(--panel-line);
   --felt-a: #fafafa;
   --felt-b: #fafafa;
   --ink: #242424;
@@ -1850,6 +1863,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   --gold: #5b5fc7;
   --gold-dim: #4f52b2;
   --red: #c50f1f;
+  --suit-red: #c50f1f;
   --card-face: #ffffff;
   --card-black: #242424;
   --card-red: #c50f1f;
@@ -1882,12 +1896,18 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
     --gold: #7f85f5;
     --gold-dim: #6a70e0;
     --red: #dc626d;
+    --suit-red: #f08a80;
     --card-face: #333333;
     --card-black: #ffffff;
-    --card-red: #f1707b;
+    /* sulla carta #333 questo rosso arriva a 5,1:1 (il #f1707b si fermava a 4,4) */
+    --card-red: #f4838c;
+    /* sulla carta scura scurire toglie contrasto: qui basta spegnere il colore */
+    --card-blocked: saturate(.6);
     --ok: #54b054;
     --bad: #dc626d;
     --shadow: 0 1px 3px rgba(0, 0, 0, .5);
+    /* il bianco sull'accento chiaro arriva a 3,2:1; il grigio scuro a 5,2:1 */
+    --accent-ink: #1f1f1f;
     --accent-soft: #3d3e66;
     color-scheme: dark;
   }
@@ -1956,9 +1976,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 [data-mode="office"] .table-center,
 [data-mode="office"] .table-center .sub { color: var(--ink-dim); opacity: .45; background: none; }
 
-[data-mode="office"] .player-seat {
-  background: var(--panel); border-color: var(--panel-line); box-shadow: var(--shadow);
-}
+[data-mode="office"] .player-seat { box-shadow: var(--shadow); }
 [data-mode="office"] .player-seat.self { background: var(--accent-soft); }
 [data-mode="office"] .player-seat.turn { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 [data-mode="office"] .player-seat .bid-badge {
