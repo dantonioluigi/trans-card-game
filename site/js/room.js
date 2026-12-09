@@ -12,6 +12,7 @@
 
 import { Game, MAX_PLAYERS, MIN_PLAYERS, MODE_LABELS, Phase } from "./engine.js";
 import * as bots from "./bots.js";
+import { CHAT_GAP, cleanSay, sayText } from "./chat.js";
 import { cleanLook } from "./looks.js";
 import { cleanChoice, defaultChoice, specialOptions } from "./special.js";
 
@@ -87,10 +88,6 @@ export function cleanName(raw) {
   return String(raw ?? "").normalize("NFKC").replace(INVISIBLE, "").replace(/\s+/g, " ").trim().slice(0, 16);
 }
 
-export function cleanChat(raw) {
-  return String(raw ?? "").replace(INVISIBLE, "").trim().slice(0, 200);
-}
-
 export class Table {
   constructor(code) {
     this.code = code;
@@ -109,6 +106,8 @@ export class Table {
     this.botRandom = null;
     this.hostId = null;
     this.chat = [];
+    // Quando ha parlato l'ultima volta ogni posto: le nuvolette non vanno a raffica.
+    this.lastChat = new Map();
     this.banned = new Set(); // id di chi l'host ha escluso: non rientra
     this._pumping = false;
     this._pumpAgain = false;
@@ -380,13 +379,19 @@ export class Table {
     game.advanceRound();
   }
 
-  say(playerId, text) {
+  /** Solo frasi pronte ed emoji (chat.js): un id sconosciuto, o il testo libero di
+   * un client vecchio, si scarta. Una frase al secondo a testa. */
+  say(playerId, raw) {
     const seat = this.seatById(playerId);
     if (!seat) return;
-    const clean = cleanChat(text);
-    if (!clean) return;
-    // L'id serve a chi vuole nascondere i messaggi di qualcuno e all'host per escluderlo.
-    this.chat.push({ id: seat.id, name: seat.name, text: clean, ts: Date.now() / 1000 });
+    const say = cleanSay(raw);
+    if (!say) return;
+    const now = Date.now() / 1000;
+    if (now - (this.lastChat.get(seat.id) ?? -Infinity) < CHAT_GAP) return;
+    this.lastChat.set(seat.id, now);
+    // L'id serve a chi vuole nascondere i messaggi di qualcuno e all'host per escluderlo;
+    // il testo ai client vecchi, che non conoscono le frasi.
+    this.chat.push({ id: seat.id, name: seat.name, say, text: sayText(say), ts: now });
     if (this.chat.length > 50) this.chat = this.chat.slice(-50);
   }
 
@@ -584,7 +589,7 @@ function applyClientMessage(table, session, msg) {
     case "new_game":
       return table.backToLobby(session.playerId);
     case "chat":
-      return table.say(session.playerId, msg.text || "");
+      return table.say(session.playerId, msg.say);
     default:
       throw new TableError(`messaggio sconosciuto: ${msg.type}`);
   }

@@ -243,7 +243,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                     elif kind == "new_game":
                         room.back_to_lobby(player_id)
                     elif kind == "chat":
-                        room.say(player_id, _text(msg, "text"))
+                        room.say(player_id, msg.get("say"))
                     elif kind == "ping":
                         await ws.send_json({"type": "pong"})
                         continue

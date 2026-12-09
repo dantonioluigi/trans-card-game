@@ -272,12 +272,26 @@ click("btnStart");
 check(await until(() => prop("screenGame", "hidden") === false), "la partita non e' partita");
 
 {
-  // In partita Anna scrive una brutta frase: il suo nome nel diario apre il riquadro.
+  // Con un'altra persona al tavolo c'e' la chat: solo frasi pronte.
+  check(prop("btnChat", "hidden") === false, "con Anna al tavolo manca il pulsante della chat");
+
+  // In partita Anna manda una frase: una nuvoletta sul suo posto, e nel diario il
+  // suo nome apre il riquadro. Il testo libero di un client vecchio non passa.
   created.length = 0;
   annaSays({ type: "chat", text: "brutta frase" });
+  check(!created.some((s) => String(s.textContent).includes("brutta frase")), "il testo libero e' arrivato al tavolo");
+  annaSays({ type: "chat", say: "ops", text: "Oops!" });
   const name = created.find((s) => s.className === "chat-who");
   check(name && name.textContent === "Anna:", "nel diario il nome di Anna non apre il suo riquadro");
-  check(created.some((s) => s.textContent === " brutta frase"), "il messaggio di Anna non compare nel diario");
+  check(created.some((s) => s.textContent === " Ops!"), "la frase di Anna non compare nel diario");
+  const bubble = created.find((s) => typeof s.className === "string" && s.className.startsWith("bubble"));
+  check(bubble && created.some((s) => s.className === "sr-only" && s.textContent === "Anna: ")
+        && created.some((s) => s.textContent === "Ops!"), "la frase di Anna non compare in una nuvoletta");
+  // Lo stato arriva di nuovo (una mossa, un rientro): la stessa frase non fa un'altra nuvoletta.
+  created.length = 0;
+  table.broadcast();
+  check(!created.some((s) => typeof s.className === "string" && s.className.startsWith("bubble")),
+        "la stessa frase rifa' la nuvoletta a ogni stato");
   name.onclick();
   check(prop("btnExclude", "hidden") === false, "chi ha creato il tavolo non vede «Escludi dal tavolo»");
   check(prop("btnBlock", "textContent") === "Nascondi i suoi messaggi", "manca «Nascondi i suoi messaggi»");
@@ -286,9 +300,15 @@ check(await until(() => prop("screenGame", "hidden") === false), "la partita non
   created.length = 0;
   click("btnBlock");
   check(prop("playerOverlay", "hidden") === true, "dopo «Nascondi» il riquadro resta aperto");
-  check(!created.some((s) => s.textContent === " brutta frase"), "dopo «Nascondi» il messaggio di Anna si vede ancora");
+  check(!created.some((s) => s.textContent === " Ops!"), "dopo «Nascondi» il messaggio di Anna si vede ancora");
   check(JSON.parse(localStore.get("trans.blocked") || "[]").includes(annaId), "la scelta di nascondere non resta sul dispositivo");
   check(table.chat.length === 1, "nascondere ha toccato la chat degli altri");
+  // Le sue frasi nuove non fanno piu' nuvolette, qui.
+  await sleep(1050);
+  created.length = 0;
+  annaSays({ type: "chat", say: "grazie" });
+  check(table.chat.length === 2 && !created.some((s) => typeof s.className === "string" && s.className.startsWith("bubble")),
+        "dopo «Nascondi» le frasi di Anna fanno ancora nuvolette");
 
   // Il suo posto sul tavolo apre lo stesso riquadro: da li' si segnala.
   const seat = created.find((s) => typeof s.className === "string" && s.className.startsWith("player-seat")
@@ -302,7 +322,7 @@ check(await until(() => prop("screenGame", "hidden") === false), "la partita non
   const mail = String(loc.href || "");
   check(mail.startsWith("mailto:luigidantonii98@gmail.com?subject="), `«Segnala» non prepara l'email allo sviluppatore: ${mail.slice(0, 60)}`);
   const text = decodeURIComponent(mail);
-  check(text.includes("Anna") && text.includes("brutta frase") && text.includes("ABCD"),
+  check(text.includes("Anna") && text.includes("Ops!") && text.includes("Grazie!") && text.includes("ABCD"),
         "l'email di segnalazione non dice chi, cosa e a quale tavolo");
 
   // Escludere chiede conferma: senza, non succede niente.
@@ -316,12 +336,24 @@ check(await until(() => prop("screenGame", "hidden") === false), "la partita non
   check(table.seats[1].isBot && table.seats[1].id !== annaId && table.chat.length === 0,
         "dopo l'esclusione il posto di Anna non e' passato a un bot, o i suoi messaggi restano");
 
-  // I miei messaggi non hanno il pulsante: non ci si segnala da soli.
+  // Le mie frasi: si scelgono nel riquadro della chat, e partono con l'id.
+  click("btnChat");
+  check(prop("chatOverlay", "hidden") === false, "il pulsante della chat non apre le frasi");
+  const phrases = created.filter((s) => typeof s.className === "string" && s.className.startsWith("ghost say"));
+  check(phrases.length === 32, `nel riquadro della chat ci sono ${phrases.length} frasi ed emoji, non 32`);
+  const hello = phrases.find((s) => s.textContent === "Ciao a tutti!");
   created.length = 0;
-  element("chatInput").value = "ciao";
-  prop("chatForm", "onsubmit")({ preventDefault() {} });
+  hello.onclick();
+  check(prop("chatOverlay", "hidden") === true, "mandata la frase, il riquadro della chat resta aperto");
+  check(table.chat.at(-1)?.say === "ciao" && table.chat.at(-1)?.name === "Luigi", "la mia frase non arriva al tavolo");
+  // I miei messaggi non hanno il pulsante: non ci si segnala da soli.
   check(created.some((s) => s.textContent === "Luigi:") && !created.some((s) => s.className === "chat-who"),
         "il mio nome nel diario apre il riquadro per segnalarmi");
+  // Una seconda frase subito dopo non arriva al tavolo: l'host la scarta.
+  const sent = table.chat.length;
+  click("btnChat");
+  created.filter((s) => typeof s.className === "string" && s.className === "ghost say emoji")[0].onclick();
+  check(table.chat.length === sent, "due frasi di fila sono partite entrambe");
 }
 
 // Una mossa di chi tocca: l'umano con la prima mossa legale, il bot col suo cervello.
@@ -682,6 +714,7 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   check(await until(() => prop("screenGame", "hidden") === false), "la partita offline non parte");
   check(prop("chipRoom", "textContent") === "Contro i bot", `in alto: ${prop("chipRoom", "textContent")}`);
   check(prop("chipRoom", "hidden") === false && prop("chipGoal", "hidden") === true, "contro i bot in alto c'e' un obiettivo da missione");
+  check(prop("btnChat", "hidden") === true, "contro i soli bot c'e' il pulsante della chat");
 
   click("btnLeave");
   check(prop("screenHome", "hidden") === false, "«Esci» dalla partita offline non torna alla home");

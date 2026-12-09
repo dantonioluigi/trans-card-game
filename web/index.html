@@ -274,6 +274,8 @@
     <div class="table-area">
       <div class="felt">
         <div class="seats-ring" id="seatsRing"></div>
+        <!-- Le frasi della chat, in una nuvoletta sopra il posto di chi parla. -->
+        <div class="bubbles" id="bubbles" aria-live="polite"></div>
         <div class="trick" id="trickArea"></div>
         <div class="table-center" id="tableCenter"></div>
       </div>
@@ -315,15 +317,16 @@
         <h3 class="eyebrow" data-i18n="side.scores">Punteggio</h3>
         <table class="scores" id="scoreTable"></table>
         <button class="ghost compact last-trick-btn" id="btnLastTrick" type="button" data-i18n="last.button" hidden>Ultima presa</button>
+        <!-- La chat: frasi pronte ed emoji, solo se al tavolo c'e' un'altra persona. -->
+        <button class="ghost compact chat-btn" id="btnChat" type="button" aria-haspopup="dialog" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+          <span data-i18n="chat.button">Chat</span>
+        </button>
       </div>
       <div class="log-card">
         <h3 class="eyebrow" data-i18n="side.log">Diario</h3>
         <div class="log" id="log"></div>
       </div>
-      <form class="chat-form" id="chatForm">
-        <input id="chatInput" maxlength="200" placeholder="Scrivi al tavolo…" autocomplete="off" data-i18n-attr="placeholder:chat.placeholder">
-        <button class="ghost" type="submit" data-i18n="chat.send">Invia</button>
-      </form>
     </aside>
   </section>
 
@@ -353,6 +356,16 @@
     <ul class="mission-goals" id="goalsStars"></ul>
     <p class="dialog-sub" id="goalsNote"></p>
     <button class="primary" id="btnCloseGoals" type="button" data-i18n="rules.close">Chiudi</button>
+  </div>
+</div>
+
+<!-- La chat: si sceglie una frase o un'emoji, e parte. Niente testo libero. -->
+<div class="overlay" id="chatOverlay" hidden>
+  <div class="dialog scrollable chat-sheet">
+    <h2 data-i18n="chat.title">Di' qualcosa al tavolo</h2>
+    <div class="chat-emoji" id="chatEmoji"></div>
+    <div class="chat-says" id="chatSays"></div>
+    <button class="primary" id="btnCloseChat" type="button" data-i18n="rules.close">Chiudi</button>
   </div>
 </div>
 

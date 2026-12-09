@@ -68,12 +68,12 @@
     /* riquadro del giocatore: nascondere, segnalare, escludere */
     "player.open": ["Opzioni per {name}", "Options for {name}"],
     "player.sub": [
-      "Se scrive o si chiama in modo offensivo puoi nascondere i suoi messaggi, solo per te, o segnalarlo.",
-      "If they write or use an offensive name you can hide their messages, just for you, or report them.",
+      "Se ha un nome offensivo o manda frasi a raffica puoi nascondere i suoi messaggi, solo per te, o segnalarlo.",
+      "If their name is offensive or they keep sending phrases you can hide their messages, just for you, or report them.",
     ],
     "player.sub_host": [
-      "Se scrive o si chiama in modo offensivo puoi nascondere i suoi messaggi, segnalarlo o escluderlo dal tavolo.",
-      "If they write or use an offensive name you can hide their messages, report them or remove them from the table.",
+      "Se ha un nome offensivo o manda frasi a raffica puoi nascondere i suoi messaggi, segnalarlo o escluderlo dal tavolo.",
+      "If their name is offensive or they keep sending phrases you can hide their messages, report them or remove them from the table.",
     ],
     "player.block": ["Nascondi i suoi messaggi", "Hide their messages"],
     "player.unblock": ["Mostra di nuovo i suoi messaggi", "Show their messages again"],
@@ -366,8 +366,30 @@
     /* barra laterale */
     "side.scores": [null, "Score"],
     "side.log": [null, "Log"],
-    "chat.placeholder": [null, "Write to the table…"],
-    "chat.send": [null, "Send"],
+    "chat.button": [null, "Chat"],
+    "chat.title": [null, "Say something to the table"],
+
+    /* chat: solo frasi pronte (gli id stanno in site/js/chat.js, l'italiano anche li') */
+    "say.ciao": ["Ciao a tutti!", "Hi everyone!"],
+    "say.fortuna": ["Buona fortuna!", "Good luck!"],
+    "say.bella_mano": ["Bella mano!", "Nice hand!"],
+    "say.ben_giocata": ["Ben giocata!", "Well played!"],
+    "say.centrata": ["Centrata!", "Nailed it!"],
+    "say.per_un_pelo": ["Per un pelo!", "So close!"],
+    "say.ops": ["Ops!", "Oops!"],
+    "say.scusa": ["Scusa!", "Sorry!"],
+    "say.grazie": ["Grazie!", "Thanks!"],
+    "say.che_fortuna": ["Che fortuna!", "Lucky!"],
+    "say.che_sfortuna": ["Che sfortuna…", "Unlucky…"],
+    "say.pensare": ["Fammi pensare…", "Let me think…"],
+    "say.tocca_a_te": ["Tocca a te!", "Your turn!"],
+    "say.mano_dura": ["Che mano difficile…", "Tough hand…"],
+    "say.ci_riprovo": ["Ci riprovo!", "I'll try again!"],
+    "say.prossima": ["La prossima è mia!", "The next one's mine!"],
+    "say.torno": ["Torno subito", "Be right back"],
+    "say.bella_partita": ["Bella partita!", "Good game!"],
+    "say.rivincita": ["Rivincita?", "Rematch?"],
+    "say.a_presto": ["Ciao, alla prossima!", "Bye, see you next time!"],
 
     /* dichiarazione */
     "bid.title": ["Quante prese farai?", "How many tricks will you take?"],

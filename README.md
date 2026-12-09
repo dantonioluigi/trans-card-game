@@ -41,6 +41,16 @@ regole e il protocollo del tavolo non cambiano, quindi `PROTOCOL` resta com'è.
 Invio o spazio le giocano, e per dichiarare bastano le cifre e Invio. Le carte hanno
 un nome per i lettori di schermo («Fante di picche»).
 
+**Chat rapida.** Ai tavoli con altre persone (con soli bot non serve e non c'è) il
+pulsante «Chat» sotto il punteggio apre venti frasi pronte e dodici emoji: quella
+scelta compare per qualche secondo in una nuvoletta sopra il posto di chi l'ha
+mandata, anche sul telefono. Testo libero non ce n'è: al tavolo viaggia l'id della
+frase, ognuno la legge nella sua lingua, e l'host (come il server Python) scarta gli
+id che non conosce e più di un messaggio al secondo dalla stessa persona. Il messaggio
+porta anche il testo, nella lingua di chi lo manda, così un host di una versione
+vecchia lo mostra lo stesso e `PROTOCOL` non cambia. Le frasi stanno in `site/js/chat.js`,
+`server/room.py` e `web/app.js`; i test controllano che coincidano.
+
 **Chi si comporta male.** Toccando un altro giocatore (il suo posto sul tavolo, il
 suo nome nel diario o «⋯» in lobby) si apre un riquadro per **nascondere i suoi
 messaggi**, solo per te, o **segnalarlo**: l'app prepara un'email per chi sviluppa il
@@ -48,8 +58,7 @@ gioco, con nome, tavolo e ultimi messaggi. Chi ha creato il tavolo può anche
 **escluderlo**: riceve il motivo e non rientra; a partita iniziata il suo posto passa
 a un bot con un nome da bot, e i suoi messaggi spariscono. Le regole stanno nei
 [Termini](site/termini.html), che si accettano creando o entrando in un tavolo.
-Servono perché Google Play li chiede a ogni app con una chat; sui tablet l'app la
-mostra, sui telefoni no.
+Servono perché Google Play li chiede a ogni app con una chat.
 
 **La home.** Il nome si scrive una volta sola, poi due strade, come nelle app di giochi
 di carte: *Da solo* (la campagna e una partita libera contro i bot, scegliendo bot e
@@ -212,8 +221,8 @@ Come è fatto, perché sia facile non rompere niente:
   trovata nel codice (`site/tests/messages.json`, generato da `make_messages.py`) non
   ha il suo modello. Cambi una frase in un motore? Rigenera l'elenco e aggiungi la
   traduzione: la CI lo pretende.
-- I nomi dei giocatori e la chat non si traducono, e non possono far scambiare
-  una frase per un'altra. "Briscola" in inglese è *trump*; **A PERDERE** è
+- I nomi dei giocatori non si traducono, e non possono far scambiare una frase
+  per un'altra. Le frasi della chat sì: viaggia il loro id, non il testo. "Briscola" in inglese è *trump*; **A PERDERE** è
   *MISÈRE*.
 
 ## Modalità ufficio
@@ -224,7 +233,7 @@ le carte perdono il seme stampato al centro, niente pulsa, e la scheda si chiama
 "(1) Riepilogo attività", come un messaggio non letto. Se il sistema è in tema
 scuro, lo segue.
 
-**Esc due volte** la accende al volo, anche mentre scrivi in chat. La accende
+**Esc due volte** la accende al volo, da qualunque schermata. La accende
 soltanto: premerlo di nuovo non la spegne. La scelta resta salvata nel browser
 e vale solo per te, gli altri al tavolo non vedono differenze.
 
@@ -271,7 +280,8 @@ puoi chiedere a Google di sostituire la chiave di caricamento). Non committarlo.
   chi ospita deve tenere l'app in primo piano.
 - **Gira solo in orizzontale.** In verticale il tavolo non ci sta: lo schermo ha un
   layout apposta per i telefoni in orizzontale (tavolo e mano a sinistra, punteggio
-  a destra; chat e diario restano nascosti, mentre sui tablet si vedono). Il sito nel
+  a destra; il diario resta nascosto, mentre sui tablet si vede, e la chat è un
+  pulsante con le nuvolette sopra i posti). Il sito nel
   browser, invece,
   continua a funzionare in entrambe le posizioni.
 - **Niente backup.** Sul telefono restano nome, id e segreto di rientro; il

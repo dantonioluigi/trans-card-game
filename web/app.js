@@ -79,7 +79,22 @@
     badgeYear: null,   // l'anno e il mese scelti nella bacheca dei distintivi
     badgeMonth: null,
     pendingMatto: null, // il Matto toccato: si aspetta "come Jolly" o "come Fuga"
+    chatRoom: null,    // il tavolo di cui si guardano i messaggi
+    chatSeen: null,    // l'ora dell'ultimo messaggio gia' visto (null: appena entrati)
+    seatPos: {},       // id -> posizione del posto sul tavolo, per le nuvolette
+    bubbles: {},       // id -> la nuvoletta che si vede adesso
   };
+
+  // La chat: solo frasi pronte ed emoji. Stessa lista di site/js/chat.js e di
+  // server/room.py: al tavolo viaggia l'id, e la frase si scrive nella lingua di
+  // chi legge (i18n.js, "say.<id>").
+  const CHAT_SAYS = [
+    "ciao", "fortuna", "bella_mano", "ben_giocata", "centrata", "per_un_pelo", "ops", "scusa",
+    "grazie", "che_fortuna", "che_sfortuna", "pensare", "tocca_a_te", "mano_dura", "ci_riprovo",
+    "prossima", "torno", "bella_partita", "rivincita", "a_presto",
+  ];
+  const CHAT_EMOJI = ["👍", "👏", "😄", "😅", "😮", "🤔", "😎", "🙈", "😬", "🔥", "🍀", "🙌"];
+  const BUBBLE_MS = 3500;
 
   // Le segnalazioni arrivano a chi sviluppa il gioco: e' il contatto dell'informativa.
   const REPORT_EMAIL = "luigidantonii98@gmail.com";
@@ -708,6 +723,7 @@
 
     markTurn(myTurnNow(g));
     renderSeats(g, me);
+    renderChat(state);
     renderTrick(g, me);
     renderCenter(g);
     renderHand(g);
@@ -720,12 +736,14 @@
   function renderSeats(g, me) {
     const ring = $("seatsRing");
     ring.innerHTML = "";
+    app.seatPos = {};
     const total = g.players.length;
     const anchor = me == null ? 0 : me;
 
     g.players.forEach((p, i) => {
       const offset = ((i - anchor) % total + total) % total;
       const pos = seatPosition(offset, total);
+      if (p.id) app.seatPos[p.id] = pos;
       const el = document.createElement("div");
       el.className = "player-seat" + (p.is_turn ? " turn" : "") + (i === me ? " self" : "");
       el.style.left = pos.x + "%";
@@ -1111,7 +1129,7 @@
         who.onclick = () => openPlayer({ id: c.id, name: c.name });
       }
       const text = document.createElement("span");
-      text.textContent = " " + c.text;
+      text.textContent = " " + chatText(c);
       div.appendChild(who);
       div.appendChild(text);
       box.appendChild(div);
@@ -1256,6 +1274,88 @@
       : t("last.winner", { name: shot.names[shot.winner] ?? "?" });
   }
 
+  /* --- chat: frasi pronte ed emoji, in una nuvoletta sopra chi parla --- */
+
+  /** La frase nella lingua di chi legge. Senza un id noto (un host vecchio) resta il testo. */
+  function chatText(c) {
+    if (CHAT_EMOJI.includes(c.say)) return c.say;
+    if (CHAT_SAYS.includes(c.say)) return t("say." + c.say);
+    return c.text || "";
+  }
+
+  /** Solo con un'altra persona al tavolo: ai bot non si scrive. */
+  function chatAllowed(state) {
+    const people = (state && (state.game ? state.game.players : state.seats)) || [];
+    return people.some((p) => p.id !== state.you && !p.is_bot);
+  }
+
+  function renderChat(state) {
+    const allowed = chatAllowed(state);
+    $("btnChat").hidden = !allowed;
+    if (!allowed) closeChat();
+    // Le nuvolette solo per i messaggi nuovi: entrando, quelli vecchi stanno nel diario.
+    if (app.chatRoom !== state.room) {
+      app.chatRoom = state.room;
+      app.chatSeen = null;
+    }
+    const chat = state.chat || [];
+    const seen = app.chatSeen;
+    app.chatSeen = chat.reduce((max, c) => Math.max(max, c.ts || 0), seen ?? 0);
+    if (seen === null) return;
+    chat.filter((c) => c.ts > seen && c.id && !blocked.has(c.id)).forEach(showBubble);
+  }
+
+  function showBubble(c) {
+    const pos = app.seatPos[c.id];
+    if (!pos) return;
+    if (app.bubbles[c.id]) app.bubbles[c.id].remove();
+    const el = document.createElement("div");
+    // In alto sul tavolo la nuvoletta uscirebbe dal panno: va sotto il posto.
+    el.className = "bubble" + (pos.y < 40 ? " below" : "") + (CHAT_EMOJI.includes(c.say) ? " emoji" : "");
+    el.style.left = pos.x + "%";
+    el.style.top = pos.y + "%";
+    const who = document.createElement("span");
+    who.className = "sr-only";
+    who.textContent = c.name + ": ";
+    const text = document.createElement("span");
+    text.textContent = chatText(c);
+    el.appendChild(who);
+    el.appendChild(text);
+    $("bubbles").appendChild(el);
+    app.bubbles[c.id] = el;
+    setTimeout(() => {
+      el.remove();
+      if (app.bubbles[c.id] === el) delete app.bubbles[c.id];
+    }, BUBBLE_MS);
+  }
+
+  function openChat() {
+    const button = (id, text, cls) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = cls;
+      b.textContent = text;
+      b.onclick = () => sendSay(id);
+      return b;
+    };
+    $("chatEmoji").innerHTML = "";
+    CHAT_EMOJI.forEach((e) => $("chatEmoji").appendChild(button(e, e, "ghost say emoji")));
+    $("chatSays").innerHTML = "";
+    CHAT_SAYS.forEach((id) => $("chatSays").appendChild(button(id, t("say." + id), "ghost say")));
+    $("chatOverlay").hidden = false;
+  }
+
+  function closeChat() {
+    $("chatOverlay").hidden = true;
+  }
+
+  /** Manda l'id; il testo serve solo agli host vecchi, che leggono quello. */
+  function sendSay(id) {
+    closeChat();
+    // Una seconda frase entro un secondo la scarta l'host (CHAT_GAP in chat.js).
+    send({ type: "chat", say: id, text: CHAT_EMOJI.includes(id) ? id : t("say." + id) });
+  }
+
   /* --- riquadro del giocatore: nascondere, segnalare, escludere --- */
 
   // Google Play chiede, a chi ha una chat, un modo per bloccare e segnalare chi la
@@ -1298,7 +1398,7 @@
     const target = app.player;
     if (!target) return;
     const state = app.state || {};
-    const said = (state.chat || []).filter((c) => c.id === target.id).slice(-5).map((c) => "- " + c.text);
+    const said = (state.chat || []).filter((c) => c.id === target.id).slice(-5).map((c) => "- " + chatText(c));
     const room = state.room || "";
     const subject = t("report.subject", { room });
     const body = t("report.body", {
@@ -2725,13 +2825,9 @@
     $("btnCloseRules").onclick = () => { $("rulesOverlay").hidden = true; };
     $("rulesOverlay").onclick = (e) => { if (e.target === $("rulesOverlay")) $("rulesOverlay").hidden = true; };
 
-    $("chatForm").onsubmit = (e) => {
-      e.preventDefault();
-      const input = $("chatInput");
-      const text = input.value.trim();
-      if (text) send({ type: "chat", text });
-      input.value = "";
-    };
+    $("btnChat").onclick = openChat;
+    $("btnCloseChat").onclick = closeChat;
+    $("chatOverlay").onclick = (e) => { if (e.target === $("chatOverlay")) closeChat(); };
 
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -2742,6 +2838,7 @@
         closeLastTrick();
         closeGoals();
         closePlayer();
+        closeChat();
         closeMission();
         $("styleOverlay").hidden = true;
         $("specialOverlay").hidden = true;

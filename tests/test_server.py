@@ -310,15 +310,40 @@ def test_chat_reaches_the_other_players(client):
             anna = join(guest, "Anna", room=code)["player_id"]
             next_state(guest)
             next_state(host)
-            guest.send_json({"type": "chat", "text": "ciao a tutti"})
+            guest.send_json({"type": "chat", "say": "ciao", "text": "Hi everyone!"})
             state = state_until(host, lambda s: s["chat"])
-            # L'id serve a chi vuole nascondere i suoi messaggi e all'host per escluderla.
+            # L'id serve a chi vuole nascondere i suoi messaggi e all'host per escluderla;
+            # il testo, sempre quello italiano della lista, ai client vecchi.
             assert state["chat"][-1] == {
                 "id": anna,
                 "name": "Anna",
-                "text": "ciao a tutti",
+                "say": "ciao",
+                "text": "Ciao a tutti!",
                 "ts": state["chat"][-1]["ts"],
             }
+
+
+def test_the_chat_takes_only_known_phrases_one_per_second(client):
+    with client.websocket_connect("/ws") as ws:
+        join(ws, "Luigi")
+        next_state(ws)
+        # Testo libero (un client vecchio), id sconosciuti o storpiati: niente.
+        for msg in (
+            {"type": "chat", "text": "brutta frase"},
+            {"type": "chat", "say": "insulto", "text": "brutta frase"},
+            {"type": "chat", "say": "ciao\u200b"},
+            {"type": "chat", "say": ["ciao"]},
+        ):
+            ws.send_json(msg)
+            assert next_state(ws)["chat"] == []
+        # Un'emoji della lista passa; una seconda frase subito dopo no.
+        ws.send_json({"type": "chat", "say": "👏"})
+        assert [(m["say"], m["text"]) for m in next_state(ws)["chat"]] == [("👏", "👏")]
+        ws.send_json({"type": "chat", "say": "ops"})
+        assert len(next_state(ws)["chat"]) == 1
+        time.sleep(1.05)
+        ws.send_json({"type": "chat", "say": "ops"})
+        assert [m["say"] for m in next_state(ws)["chat"]] == ["👏", "ops"]
 
 
 
@@ -333,7 +358,7 @@ def test_the_host_can_exclude_a_person_in_the_lobby(client):
             anna, secret = welcome["player_id"], welcome["secret"]
             next_state(guest)
             next_state(host)
-            guest.send_json({"type": "chat", "text": "brutta frase"})
+            guest.send_json({"type": "chat", "say": "ops"})
             state_until(host, lambda s: s["chat"])
             host.send_json({"type": "remove_player", "player_id": anna})
             # Le si dice perche', e per sempre: non deve riprovare a entrare.
@@ -393,6 +418,21 @@ def test_titles_and_the_hosts_table_colour_reach_everyone(client):
             assert state["seats"][0]["look"] == {"title": "maestro", "felt": "oro"}
             assert state["seats"][1]["look"] == {}  # niente testo libero, niente valori strani
             assert state["felt"] == "oro"
+
+
+def test_the_chat_phrases_are_the_same_as_in_the_javascript_table():
+    import json as json_lib
+    import pathlib
+    import re as regex
+
+    from server.room import EMOJI, SAYS
+
+    source = (pathlib.Path(__file__).resolve().parents[1] / "site" / "js" / "chat.js").read_text(encoding="utf-8")
+    says = regex.search(r"SAYS = \{([^}]*)\}", source).group(1)
+    assert dict(regex.findall(r'(\w+): "([^"]*)"', says)) == SAYS
+    assert list(SAYS) == [k for k, _ in regex.findall(r'(\w+): "([^"]*)"', says)]
+    emoji = regex.search(r"EMOJI = (\[[^\]]*\])", source).group(1)
+    assert tuple(json_lib.loads(emoji)) == EMOJI
 
 
 def test_the_look_ids_are_the_same_as_in_the_javascript_table():
@@ -709,7 +749,7 @@ def test_a_second_join_on_the_same_connection_is_refused(client):
         next_state(ws)
         ws.send_json({"type": "join", "room": welcome["room"], "name": "Fantasma"})
         assert "gia' al tavolo" in next_error(ws)["message"]
-        ws.send_json({"type": "chat", "text": "ci sono"})
+        ws.send_json({"type": "chat", "say": "ciao"})
         assert len(next_state(ws)["seats"]) == 1
 
 

@@ -113,9 +113,11 @@ async function connectGuest(name, extra = {}) {
   // Un ospite normale entra, parla, e non viene toccato dai limiti.
   const anna = await connectGuest("Anna");
   check(anna.last("welcome") !== null && anna.last("welcome").secret, "l'ospite non ha ricevuto benvenuto e segreto");
-  for (let i = 0; i < 12; i++) anna.emit("data", { type: "chat", text: `riga ${i}` });
+  for (let i = 0; i < 12; i++) anna.emit("data", { type: "chat", say: "ciao" });
   await sleep(10);
-  check(!anna.closed, "un ospite che scrive 12 righe e' stato escluso");
+  check(!anna.closed, "un ospite che manda 12 frasi e' stato escluso");
+  check(host.last("state").chat.filter((m) => m.say === "ciao").length === 1,
+        "12 frasi di fila sono passate tutte: manca la frase al secondo");
 
   // Furto di posto via rete: Bob ha visto l'id dell'host in uno stato, ma non il segreto.
   const bob = await connectGuest("Bob", { player_id: hostId });
@@ -126,7 +128,7 @@ async function connectGuest(name, extra = {}) {
   await sleep(10);
   check(bob.last("error")?.message.includes("solo chi ha creato"), "Bob ha potuto aggiungere un bot");
   const heard = host.received.length;
-  anna.emit("data", { type: "chat", text: "ancora li'?" });
+  anna.emit("data", { type: "chat", say: "pensare" });
   await sleep(10);
   check(host.received.length > heard, "l'host vero ha smesso di ricevere gli stati");
 
@@ -141,7 +143,7 @@ async function connectGuest(name, extra = {}) {
   check(flood.closed, "200 messaggi di colpo non hanno chiuso la connessione");
   check(warnings.some((w) => w.includes("troppi messaggi")), "manca l'avviso di esclusione per frequenza");
   const before = flood.sent.length;
-  flood.emit("data", { type: "chat", text: "sono ancora qui" });
+  flood.emit("data", { type: "chat", say: "ciao" });
   await sleep(10);
   check(flood.sent.length === before, "una connessione esclusa ha ricevuto risposte");
 
@@ -184,7 +186,7 @@ async function connectGuest(name, extra = {}) {
 
   // Rifiutato, non viene piu' ascoltato: ne' chat, ne' un secondo tentativo.
   const heard = host.received.length;
-  old.emit("data", { type: "chat", text: "ci sono" });
+  old.emit("data", { type: "chat", say: "ciao" });
   old.emit("data", { type: "join", name: "Vecchio", proto: PROTOCOL });
   await sleep(10);
   check(host.received.length === heard && old.last("welcome") === null && old.sent.length === 1,
@@ -214,8 +216,9 @@ async function connectGuest(name, extra = {}) {
   await sleep(20);
   const anna = await connectGuest("Anna");
   const annaId = anna.last("welcome").player_id;
-  anna.emit("data", { type: "chat", text: "brutta frase" });
+  anna.emit("data", { type: "chat", say: "ops" });
   await sleep(10);
+  check(host.last("state").chat.some((m) => m.id === annaId), "la frase dell'ospite non e' arrivata all'host");
   host.link.send({ type: "remove_player", player_id: annaId });
   await sleep(10);
   check(anna.last("error")?.fatal === true && anna.last("error")?.message === "chi ha creato il tavolo ti ha escluso",
@@ -223,7 +226,8 @@ async function connectGuest(name, extra = {}) {
   check(!anna.closed, "l'ospite escluso e' stato chiuso prima che il motivo potesse arrivare");
   check(host.last("state").seats.length === 1 && host.last("state").chat.length === 0,
         "dopo l'esclusione l'host vede ancora l'ospite o i suoi messaggi");
-  anna.emit("data", { type: "chat", text: "ci sono ancora" });
+  await sleep(1050);
+  anna.emit("data", { type: "chat", say: "ciao" });
   await sleep(10);
   check(host.last("state").chat.length === 0, "l'ospite escluso continua a scrivere in chat");
   await sleep(1600);

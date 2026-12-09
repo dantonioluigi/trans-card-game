@@ -441,8 +441,41 @@ function makeSession(table, name, playerId = null, secret = null) {
   const b = makeSession(table, "An​na");
   b.join();
   check(a.last("welcome").name !== b.last("welcome").name, "due nomi che sembrano uguali sono rimasti uguali");
-  a.send({ type: "chat", text: "ciao‮​ mondo" });
-  check(table.chat.at(-1)?.text === "ciao mondo", `testo della chat non ripulito: ${table.chat.at(-1)?.text}`);
+}
+
+/* ------------------------------------------- la chat: solo frasi pronte ed emoji */
+
+{
+  const table = new Table(newRoomCode());
+  const a = makeSession(table, "Anna");
+  a.join();
+  const b = makeSession(table, "Bruno");
+  b.join();
+  // Una frase nota passa con il suo id, e il testo italiano per i client vecchi.
+  a.send({ type: "chat", say: "bella_mano", text: "Nice hand!" });
+  const said = table.chat.at(-1);
+  check(said && said.id === a.id && said.name === "Anna" && said.say === "bella_mano" && said.text === "Bella mano!",
+        `la frase pronta non arriva come dovrebbe: ${JSON.stringify(said)}`);
+  check(b.last("state").chat.at(-1)?.say === "bella_mano", "gli altri non ricevono la frase");
+  // Anche un'emoji della lista; ognuno ha il suo secondo.
+  b.send({ type: "chat", say: "👏" });
+  check(table.chat.at(-1)?.say === "👏" && table.chat.at(-1)?.text === "👏", "l'emoji non arriva");
+  // Il testo libero di un client vecchio, un id sconosciuto o storpiato: niente.
+  const count = table.chat.length;
+  await sleep(1050);
+  a.send({ type: "chat", text: "brutta frase" });
+  a.send({ type: "chat", say: "insulto", text: "brutta frase" });
+  a.send({ type: "chat", say: "ciao\u200b" });
+  a.send({ type: "chat", say: { ciao: 1 } });
+  for (const say of ["", "ok", "💩", "toString", "__proto__", "constructor"]) a.send({ type: "chat", say });
+  check(table.chat.length === count, `la chat ha preso testo libero o un id sconosciuto: ${JSON.stringify(table.chat.slice(count))}`);
+  // Una frase al secondo a testa: la seconda di fila si perde, dopo un secondo passa.
+  a.send({ type: "chat", say: "ops" });
+  a.send({ type: "chat", say: "scusa" });
+  check(table.chat.length === count + 1 && table.chat.at(-1).say === "ops", "due frasi di fila sono passate entrambe");
+  await sleep(1050);
+  a.send({ type: "chat", say: "scusa" });
+  check(table.chat.at(-1)?.say === "scusa", "dopo un secondo la frase non passa");
 }
 
 {
@@ -503,7 +536,7 @@ function makeSession(table, name, playerId = null, secret = null) {
   const before = inbox.length;
   await sleep(1800);
   check(inbox.length === before, `arrivati ${inbox.length - before} messaggi dopo close()`);
-  link.send({ type: "chat", text: "ci sei?" });
+  link.send({ type: "chat", say: "ciao" });
   check(inbox.length === before, "un tavolo chiuso ha risposto a un messaggio");
 }
 
@@ -518,7 +551,7 @@ function makeSession(table, name, playerId = null, secret = null) {
   anna.join();
   const annaId = anna.id;
   const annaSecret = anna.secret;
-  anna.send({ type: "chat", text: "brutta frase" });
+  anna.send({ type: "chat", say: "ops" });
   check(table.chat.length === 1 && table.chat[0].id === annaId, "il messaggio in chat non porta l'id di chi l'ha scritto");
 
   const guestTry = anna.inbox.length;
@@ -534,7 +567,8 @@ function makeSession(table, name, playerId = null, secret = null) {
   check(host.last("state").seats.length === 1, "l'host non vede la lobby aggiornata");
 
   // Ancora collegata: quello che manda non conta piu'.
-  anna.send({ type: "chat", text: "ci sono ancora" });
+  await sleep(1050);
+  anna.send({ type: "chat", say: "ciao" });
   check(table.chat.length === 0, "chi e' stato escluso continua a scrivere in chat");
 
   // Rientrare con lo stesso id e il suo segreto non serve: errore definitivo.

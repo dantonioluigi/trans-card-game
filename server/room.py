@@ -71,8 +71,43 @@ def clean_name(raw: object) -> str:
     return " ".join(_visible(text).split())[:16]
 
 
-def clean_chat(raw: object) -> str:
-    return _visible(raw if isinstance(raw, str) else "").strip()[:200]
+#: La chat: solo frasi pronte ed emoji, niente testo libero. Viaggia l'id (per
+#: un'emoji, l'emoji stessa) e ogni client scrive la frase nella sua lingua; il testo
+#: italiano resta accanto per i client vecchi. Stessa lista di site/js/chat.js
+#: (tests/test_server.py controlla).
+SAYS = {
+    "ciao": "Ciao a tutti!",
+    "fortuna": "Buona fortuna!",
+    "bella_mano": "Bella mano!",
+    "ben_giocata": "Ben giocata!",
+    "centrata": "Centrata!",
+    "per_un_pelo": "Per un pelo!",
+    "ops": "Ops!",
+    "scusa": "Scusa!",
+    "grazie": "Grazie!",
+    "che_fortuna": "Che fortuna!",
+    "che_sfortuna": "Che sfortuna…",
+    "pensare": "Fammi pensare…",
+    "tocca_a_te": "Tocca a te!",
+    "mano_dura": "Che mano difficile…",
+    "ci_riprovo": "Ci riprovo!",
+    "prossima": "La prossima è mia!",
+    "torno": "Torno subito",
+    "bella_partita": "Bella partita!",
+    "rivincita": "Rivincita?",
+    "a_presto": "Ciao, alla prossima!",
+}
+EMOJI = ("👍", "👏", "😄", "😅", "😮", "🤔", "😎", "🙈", "😬", "🔥", "🍀", "🙌")
+
+#: Secondi fra un messaggio e l'altro della stessa persona.
+CHAT_GAP = 1.0
+
+
+def clean_say(raw: object) -> str | None:
+    """L'id se e' una frase o un'emoji della lista, altrimenti None."""
+    if isinstance(raw, str) and (raw in SAYS or raw in EMOJI):
+        return raw
+    return None
 
 
 #: I premi della campagna che si vedono al tavolo: titolo sotto il nome e colore
@@ -130,6 +165,8 @@ class Room:
         self.mode = GameMode.FAST
         self.host_id: str | None = None
         self.chat: list[dict] = []
+        # Quando ha parlato l'ultima volta ogni posto: le nuvolette non vanno a raffica.
+        self._last_chat: dict[str, float] = {}
         self.banned: set[str] = set()  # id di chi l'host ha escluso: non rientra
         self.rng = random.Random()
         self.created_at = time.time()
@@ -391,15 +428,21 @@ class Room:
             raise RoomError("la partita non e' iniziata")
         return self.game
 
-    def say(self, player_id: str, text: str) -> None:
+    def say(self, player_id: str, raw: object) -> None:
+        """Solo frasi pronte ed emoji: un id sconosciuto, o il testo libero di un
+        client vecchio, si scarta. Una frase al secondo a testa."""
         seat = self.seat_by_id(player_id)
-        if seat is None:
+        say = clean_say(raw)
+        if seat is None or say is None:
             return
-        text = clean_chat(text)
-        if text:
-            # L'id serve a chi vuole nascondere i messaggi di qualcuno e all'host per escluderlo.
-            self.chat.append({"id": seat.id, "name": seat.name, "text": text, "ts": time.time()})
-            del self.chat[:-50]
+        now = time.time()
+        if now - self._last_chat.get(seat.id, float("-inf")) < CHAT_GAP:
+            return
+        self._last_chat[seat.id] = now
+        # L'id serve a chi vuole nascondere i messaggi di qualcuno e all'host per
+        # escluderlo; il testo ai client vecchi, che non conoscono le frasi.
+        self.chat.append({"id": seat.id, "name": seat.name, "say": say, "text": SAYS.get(say, say), "ts": now})
+        del self.chat[:-50]
 
     # --------------------------------------------------------------- snapshot
 

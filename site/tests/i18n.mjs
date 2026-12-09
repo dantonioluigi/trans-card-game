@@ -24,6 +24,7 @@ const { MESSAGES } = await import("../js/net-p2p.js");
 const engineJs = await import("../js/engine.js");
 const room = await import("../js/room.js");
 const bots = await import("../js/bots.js");
+const chat = await import("../js/chat.js");
 
 let checks = 0;
 const failures = [];
@@ -70,6 +71,23 @@ const tagClasses = (text) => [...text.matchAll(/<([a-z0-9]+)([^>]*)>/gi)]
   check(tagClasses(it) === tagClasses(S["rules.body"][1]), "rules.body: tag o classi dell'inglese diversi da index.html");
 }
 
+/* ------------------------------------------------ la chat: le stesse frasi */
+
+// L'host (chat.js) tiene il testo italiano per i client vecchi: deve essere quello
+// che legge chi gioca. E app.js deve offrire le stesse frasi ed emoji che l'host accetta.
+for (const [id, text] of Object.entries(chat.SAYS)) {
+  check(S["say." + id] && S["say." + id][0] === text, `say.${id}: l'italiano non e' quello di site/js/chat.js`);
+}
+{
+  const appJs = read("web/app.js");
+  const listed = (name) => {
+    const m = appJs.match(new RegExp(`const ${name} = \\[([^\\]]*)\\]`));
+    return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
+  };
+  check(listed("CHAT_SAYS").join() === Object.keys(chat.SAYS).join(), "le frasi di web/app.js non sono quelle di site/js/chat.js");
+  check(listed("CHAT_EMOJI").join() === chat.EMOJI.join(), "le emoji di web/app.js non sono quelle di site/js/chat.js");
+}
+
 /* ---------------------------------------------------------- le chiavi usate */
 
 const html = read("web/index.html") + read("site/build.py");
@@ -86,6 +104,8 @@ for (const m of read("web/app.js").matchAll(/"([a-z_]+\.[a-z_]+)"/g)) {
 }
 // "level." + livello: le tre chiavi stanno in index.html e nel codice.
 for (const level of ["facile", "normale", "esperto"]) dynamicKeys.add("level." + level);
+// "say." + id: le frasi della chat.
+for (const id of Object.keys(chat.SAYS)) dynamicKeys.add("say." + id);
 
 for (const key of [...staticKeys, ...dynamicKeys]) check(key in S, `chiave usata ma non nel dizionario: ${key}`);
 for (const key of Object.keys(S)) {
