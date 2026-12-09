@@ -44,6 +44,8 @@
   --ink: #eaf3ee;
   --ink-soft: #c3d3ca;
   --ink-dim: #a9bdb3;
+  /* il testo tenue (segnaposto, cose ancora chiuse, didascalie): oltre 4,5:1 su ogni pannello */
+  --ink-faint: #829f92;
   --red: #d0453d;
   /* il rosso dei semi scritti nel testo: il cuori chiaro, leggibile sul verde scuro */
   --suit-red: #f08a80;
@@ -176,9 +178,10 @@ h1, h2 { font-family: var(--font-display); }
 button.chip { line-height: inherit; text-align: left; }
 button.chip.goal:hover { box-shadow: 0 0 0 2px var(--gold-dim), 0 4px 10px rgba(0, 0, 0, .35); }
 
-/* Il pulsante delle lingue: la lingua in uso e' quella accesa. */
-.lang .l-it, .lang .l-en { opacity: .55; }
-html[lang="it"] .lang .l-it, html[lang="en"] .lang .l-en { opacity: 1; color: var(--gold); font-weight: 700; }
+/* Il pulsante delle lingue: la lingua in uso e' quella accesa. L'altra e' grigia e non
+   trasparente: con la trasparenza, in ufficio chiaro, scendeva a 3,6:1. */
+.lang .l-it, .lang .l-en { color: var(--ink-dim); }
+html[lang="it"] .lang .l-it, html[lang="en"] .lang .l-en { color: var(--gold); font-weight: 700; }
 
 /* -------------------------------------------------------------- layout -- */
 
@@ -195,7 +198,7 @@ input {
   border: 1px solid var(--field-line); border-radius: 12px;
   font-size: 1rem; font-family: inherit;
 }
-input::placeholder { color: #6f8a7d; }
+input::placeholder { color: var(--ink-faint); }
 input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-color: var(--gold-dim); }
 .code-input {
   text-transform: uppercase; letter-spacing: .35em; text-align: center;
@@ -1035,7 +1038,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   background: radial-gradient(circle at 50% 30%, #24463a, var(--panel));
   box-shadow: 0 6px 14px rgba(0, 0, 0, .45);
 }
-.camp-mission.locked .m-disc { color: #6f8a7d; background: var(--panel); border: 1px dashed #3d5c4f; }
+.camp-mission.locked .m-disc { color: var(--ink-faint); background: var(--panel); border: 1px dashed #3d5c4f; }
 .camp-mission:disabled { cursor: not-allowed; }
 .camp-mission:hover:not(:disabled) .m-disc, .camp-mission:focus-visible .m-disc { transform: translateY(-3px); }
 .camp-mission .m-stars { min-height: 1.1em; font-size: .85rem; letter-spacing: .12em; color: var(--gold); line-height: 1.1; }
@@ -1078,7 +1081,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   min-height: 36px; padding: 0 .9rem; border-radius: 999px; border: 0; white-space: nowrap;
   background: transparent; color: var(--gold); font-size: .8rem; font-weight: 600;
 }
-.camp-tabs button.locked { color: #6f8a7d; }
+.camp-tabs button.locked { color: var(--ink-faint); }
 .camp-tabs button.active { color: #24190a; background: linear-gradient(180deg, var(--gold-hi), #c9a04a); }
 
 .camp-rewards h3 { text-align: center; color: var(--gold); font-size: .72rem; text-transform: uppercase; letter-spacing: .18em; }
@@ -1334,7 +1337,8 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 .day.today { background: linear-gradient(180deg, var(--gold-hi), #c9a04a); color: #24190a; font-weight: 700; }
 .day.today .day-stars { color: #5e3d05; }
 .day.selected { box-shadow: 0 0 0 2px var(--gold); }
-.day:disabled { color: #4d6a5d; cursor: default; }
+/* I giorni che devono ancora venire restano spenti apposta: sono comandi inattivi. */
+.day:disabled { color: var(--ink-faint); opacity: .55; cursor: default; }
 
 .daily-goal { display: flex; align-items: center; gap: .75rem; padding: 0 .25rem; }
 .daily-goal-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .35rem; font-size: .85rem; }
@@ -1387,7 +1391,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 .badge-caption { max-width: 100%; padding: 0 .15rem; font-size: .66rem; line-height: 1.2; text-align: center; color: var(--ink-dim); }
 .badge-cell.before .badge-disc::before, .badge-cell.future .badge-disc::before { background: #0f1d18; box-shadow: inset 0 0 0 1px #1d3229; }
 .badge-cell.before .motif, .badge-cell.future .motif { color: #2f4a3f; }
-.badge-cell.before .badge-caption, .badge-cell.future .badge-caption { color: #6b8a7c; }
+.badge-cell.before .badge-caption, .badge-cell.future .badge-caption { color: var(--ink-faint); }
 .badge-cell.none .badge-disc::before {
   background: #16261f; box-shadow: inset 0 0 0 1px #0a1310, inset 0 0 0 5px #16261f, inset 0 0 0 6px #24392f;
 }
@@ -1860,6 +1864,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   --ink: #242424;
   --ink-soft: #424242;
   --ink-dim: #616161;
+  --ink-faint: #707070;
   --gold: #5b5fc7;
   --gold-dim: #4f52b2;
   --red: #c50f1f;
@@ -1893,6 +1898,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
     --ink: #ffffff;
     --ink-soft: #d6d6d6;
     --ink-dim: #adadad;
+    --ink-faint: #949494;
     --gold: #7f85f5;
     --gold-dim: #6a70e0;
     --red: #dc626d;
@@ -1978,6 +1984,8 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 
 [data-mode="office"] .player-seat { box-shadow: var(--shadow); }
 [data-mode="office"] .player-seat.self { background: var(--accent-soft); }
+/* Sull'accento tenue il testo e' --ink: l'accento li' sopra, in ufficio scuro, arriva a 3,2:1. */
+[data-mode="office"] .player-seat.self .dot.dealer { color: var(--ink); }
 [data-mode="office"] .player-seat.turn { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 [data-mode="office"] .player-seat .bid-badge {
   background: var(--accent-soft); color: var(--ink); border-color: var(--gold); box-shadow: none; font-family: var(--font);
@@ -2082,6 +2090,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 [data-mode="office"] .daily-share,
 [data-mode="office"] .badge-detail { background: var(--panel); border-color: var(--panel-line); }
 [data-mode="office"] .day.played { background: var(--accent-soft); }
+[data-mode="office"] .day.played .day-stars { color: var(--ink); }
 [data-mode="office"] .day.today { background: var(--gold); color: var(--accent-ink); }
 [data-mode="office"] .day.today .day-stars { color: var(--accent-ink); }
 [data-mode="office"] .day:disabled { color: var(--ink-dim); opacity: .5; }
