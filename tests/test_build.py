@@ -201,6 +201,10 @@ def test_partita_classica_e_campagna_pesano_uguale():
     bots = solo.index('<button class="tile" id="btnBots"')
     campaign = solo.index('<button class="tile" id="btnCampaign"')
     assert bots < campaign
+    # Gemelli anche nel peso: tutti e due nel loro riquadro grande.
+    for button in ('<button class="tile" id="btnBots"', '<button class="tile" id="btnCampaign"'):
+        cell = solo[:solo.index(button)].rsplit("<div", 1)[1]
+        assert cell.startswith(' class="solo-cell big"'), cell
     assert "camp-hero" not in index
 
 

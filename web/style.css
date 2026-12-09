@@ -398,30 +398,64 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   width: min(340px, 92vw);
   box-shadow: var(--shadow-2);
 }
-.home .panel { width: auto; }
-.home .panel h2 { margin: 0 0 .6rem; }
-/* Partita contro i bot e campagna: due riquadri gemelli, stessa misura e
-   stesso peso. Se la campagna non c'e', la partita prende tutta la riga. */
-.solo-modes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .7rem; }
+.home-group h2 { margin: 0 0 .6rem; }
+/* Da solo. In alto i due riquadri grandi e gemelli, stessa misura e stesso
+   peso: la partita da 10 o 20 round (il cuore del gioco, per prima) e la
+   campagna. Sotto, piu' piccole, la sfida del giorno e la Partita speciale.
+   Senza la sfida (trio) la Partita speciale prende la riga; col server Python
+   c'e' solo la partita, e prende tutto. */
+.solo-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
 .solo-modes .tile { margin: 0; }
-/* Tre riquadri affiancati (sito e app): l'icona sopra il titolo, se no il testo
-   va a capo quasi una parola per riga. */
-.trio .solo-modes .tile { flex-direction: column; align-items: flex-start; gap: .5rem; padding: .7rem .8rem; }
 .solo-cell .tile { height: 100%; }
+.trio .solo-modes > .tile { grid-column: 1 / -1; }
+#soloPanel:not(.trio):not(.quad) .solo-cell.big { grid-column: 1 / -1; }
+
+/* Il riquadro grande: un pezzo di panno con il filetto d'ottone, come il tavolo. */
+.solo-cell.big .tile {
+  flex-direction: column; align-items: stretch; gap: .4rem;
+  padding: .75rem .85rem .8rem;
+  border-color: var(--gold-dim);
+  background: radial-gradient(90% 120% at 80% 0%, #2a7a57 0%, #17503a 45%, #0e2f23 100%);
+  box-shadow: inset 0 0 0 4px rgba(11, 51, 36, .6), inset 0 0 0 5px rgb(var(--brass-rgb) / .25), var(--shadow-2);
+}
+.solo-cell.big .tile:hover { border-color: var(--gold); }
+.tile-head { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.tile-kicker {
+  font-size: var(--fs-label); font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.solo-cell.big .tile-title { font-family: var(--font-display); font-size: var(--fs-section); font-weight: 600; line-height: 1.15; }
+.solo-cell.big .tile-sub { color: var(--ink-soft); }
+.tile-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: .6rem; margin-top: auto; min-width: 0; }
+.tile-meter { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+/* Sembra un pulsante d'oro, ma tocca tutto il riquadro. */
+.tile-cta {
+  flex: none; margin-left: auto; padding: .4rem 1rem; border-radius: var(--r-btn);
+  font-size: var(--fs-small); font-weight: 700; color: var(--on-gold); background: var(--brass-button);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 220, .75), 0 3px 0 var(--gold-deep);
+}
+.solo-cell.big .tile:hover .tile-cta { filter: brightness(1.06); }
 #campaignMini { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* La barra di avanzamento: riquadri della home, campagna, sfida del giorno. */
 .progress { display: block; height: 4px; border-radius: 999px; background: rgba(0, 0, 0, .35); overflow: hidden; }
 .progress span { display: block; height: 100%; width: 0; background: var(--bar-grad); transition: width var(--dur) ease; }
-.tile-progress { margin: .3rem 0 .15rem; }
+.tile-progress { margin: 0; }
 
-/* Con gli amici: crea un tavolo, oppure entra con un codice. */
-.friends-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .7rem; }
-.friends-row .primary { width: auto; flex: 1 1 auto; margin: 0 0 4px; }
-.join-row { display: flex; align-items: center; gap: .4rem; flex: 1 1 230px; }
-.join-row label { margin: 0; white-space: nowrap; }
-.join-row input { flex: 1; min-width: 0; }
-.join-row .ghost { flex: none; }
-#friendsPanel .hint { margin-top: 0; }
+/* Con gli amici: una fascia, due strade. «Ho un codice» lascia il posto al
+   campo del codice, a «Entra» e alla x per tornare indietro. */
+.friends-band {
+  display: flex; align-items: center; gap: .5rem .8rem; flex-wrap: wrap;
+  padding: .6rem .7rem .6rem .75rem; border-radius: var(--r-panel);
+  border: 1px solid var(--panel-line-hi); background: linear-gradient(90deg, #172a23, var(--panel));
+  box-shadow: var(--shadow-2);
+}
+.friends-band .tile-copy { flex: 1 1 150px; }
+.friends-band h2.tile-title { margin: 0; font-family: var(--font); font-size: var(--fs-text); font-weight: 700; letter-spacing: 0; }
+.friends-actions, .join-row { display: flex; align-items: center; gap: .5rem; flex: 0 1 auto; }
+.friends-actions[hidden], .join-row[hidden] { display: none; }
+.friends-band .primary, .friends-band .ghost { width: auto; margin: 0; padding: .45rem .9rem; white-space: nowrap; }
+.join-row input { width: 5.6em; min-width: 0; }
+.friends-band .icon-btn { padding: 0; }
 
 /* --------------------------------------------------------------- lobby -- */
 
@@ -1231,51 +1265,125 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 .mission-goals li.done { color: var(--gold); font-weight: 600; }
 .mission-sheet .end-actions { margin-top: 1rem; }
 
-/* --- l'esito: tre stelle che si accendono una dopo l'altra --- */
+/* --- l'esito: le stelle con le loro frasi, la classifica e il premio --- */
 
-.result-sheet { text-align: center; }
-.result-sheet .mission-goals { width: fit-content; max-width: 100%; margin: 0 auto .5rem; }
 /* In missione: obiettivo e stelle come nell'esito, ma mentre si gioca. */
 .goals-sheet { text-align: center; }
 .goals-sheet .eyebrow { display: block; }
 .goals-sheet .mission-goals { width: fit-content; max-width: 100%; margin: 0 auto .3rem; }
 #goalsOverlay h3 { text-align: center; }
 #goalsNote { font-size: var(--fs-small); margin: .5rem 0 .8rem; }
+
+.result-sheet { width: min(560px, 94vw); text-align: left; }
+.result-sheet.has-prize { width: min(720px, 94vw); }
+.result-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .1rem 1rem; margin-bottom: .8rem; }
+.result-head h2 { margin: 0; }
+.result-where { font-size: var(--fs-small); color: var(--ink-dim); }
+.result-body { display: grid; gap: 1.1rem; }
+.has-prize .result-body { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.result-main { display: flex; flex-direction: column; gap: .8rem; min-width: 0; }
 #campResultTitle { font-size: var(--fs-chapter); }
 #campResultTitle.won {
   background: linear-gradient(135deg, #c4912b 0%, #f2d67a 30%, #fff2ad 50%, #e3c377 70%, #b78722 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.camp-result-stars { display: flex; justify-content: center; gap: .6rem; margin: .3rem 0 .6rem; }
-.camp-result-stars svg { width: 56px; height: 56px; overflow: visible; }
-.camp-result-stars path { fill: none; stroke: #6b7d73; stroke-width: 1; stroke-linejoin: round; }
-.camp-result-stars .lit path { fill: #e8c462; stroke: #fff2ad; }
-.camp-result-stars .lit {
+
+/* Tre stelle, ognuna sopra la sua frase. Quelle prese si accendono una dopo
+   l'altra; quella mancata arriva spenta, senza scossoni: si riprova, non si
+   viene puniti. */
+.result-stars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.result-stars li {
+  display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center;
+  font-size: var(--fs-small); font-weight: 600; line-height: 1.3; color: var(--ink-dim);
+}
+.result-stars li.lit { color: var(--ink); }
+.result-stars svg { width: 52px; height: 52px; overflow: visible; animation: fade .3s ease-out .9s backwards; }
+.result-stars path { fill: none; stroke: #6b7d73; stroke-width: 1; stroke-linejoin: round; }
+.result-stars .lit path { fill: #e8c462; stroke: #fff2ad; }
+.result-stars .lit svg {
   filter: drop-shadow(0 0 10px rgb(var(--brass-rgb) / .55));
   animation: pop .55s cubic-bezier(.2, 1.4, .4, 1) .15s backwards;
 }
-.camp-result-stars .lit.s2 { animation-delay: .4s; }
-.camp-result-stars .lit.s3 { animation-delay: .65s; }
+.result-stars .lit.s2 svg { animation-delay: .45s; }
+.result-stars .lit.s3 svg { animation-delay: .75s; }
 @keyframes pop { from { transform: scale(.2) rotate(-25deg); opacity: 0; } }
 
-/* Il premio appena sbloccato: un lampo di luce e qualche scintilla. */
-#campResultUnlocked {
-  position: relative; overflow: hidden;
-  padding: .65rem 2.2rem; border-radius: var(--r-btn); border: 1px solid var(--gold-dim);
-  background: radial-gradient(70% 90% at 50% 40%, rgb(var(--brass-rgb) / .2), transparent 70%), var(--bg-soft);
+/* La classifica della partita, su due colonne; tu in oro. */
+.result-rank {
+  list-style: none; margin: 0; padding: .55rem .8rem;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .15rem 1.2rem;
+  border-radius: var(--r-btn); background: rgba(5, 16, 12, .6); border: 1px solid var(--panel-line);
+  font-size: var(--fs-small); color: var(--ink-soft);
 }
-#campResultUnlocked::before {
-  content: "✦"; position: absolute; left: .7rem; top: 50%; transform: translateY(-50%);
-  color: #f2d67a; animation: twinkle 1.6s ease-in-out infinite;
+.result-rank[hidden] { display: none; }
+.result-rank li { display: flex; justify-content: space-between; gap: .5rem; min-width: 0; }
+.result-rank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-rank b { font-variant-numeric: tabular-nums; }
+.result-rank .me { color: var(--gold); font-weight: 700; }
+
+/* Il premio: si gira come una carta, la lamina brilla una volta, tre
+   scintille. Niente coriandoli a tutto schermo. */
+.won-prize {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem;
+  padding: .9rem .7rem; text-align: center; border-radius: var(--r-panel); border: 1px solid var(--gold-dim);
+  background: radial-gradient(70% 70% at 50% 40%, rgb(var(--brass-rgb) / .2), transparent 70%), var(--bg-soft);
 }
-#campResultUnlocked::after {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 60%;
-  background: linear-gradient(110deg, transparent 20%, rgba(255, 246, 205, .45) 50%, transparent 80%);
-  transform: translateX(-160%);
-  animation: sweep 1.4s ease-out .9s both;
+.won-prize[hidden] { display: none; }
+.won-prize .eyebrow, .won-name { animation: fade .3s ease-out .8s backwards; }
+.won-name { font-family: var(--font-display); font-size: var(--fs-section); font-weight: 600; line-height: 1.2; }
+.won-stage { position: relative; display: grid; place-items: center; width: 100%; min-height: 112px; perspective: 600px; }
+.won-art { position: relative; display: block; animation: won-flip .6s cubic-bezier(.2, .8, .2, 1) .15s backwards; }
+@keyframes won-flip { from { transform: rotateY(180deg) scale(.85); opacity: 0; } 50% { opacity: 1; } }
+.won-felt, .won-title, .won-card { position: relative; overflow: hidden; }
+.won-felt::after, .won-title::after, .won-card + .won-card::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 246, 205, .55) 50%, transparent 75%);
+  transform: translateX(-160%); animation: sweep .7s ease-in-out .75s both;
 }
-@keyframes sweep { to { transform: translateX(260%); } }
-@keyframes twinkle { 50% { opacity: .35; transform: translateY(-50%) scale(.7); } }
+@keyframes sweep { to { transform: translateX(160%); } }
+
+.won-felt {
+  width: 132px; height: 92px; padding: 8px; border-radius: 16px;
+  background: linear-gradient(180deg, var(--wood-a), var(--wood-b) 42%, var(--wood-c));
+  box-shadow: 0 0 0 2px var(--gold), var(--shadow-2);
+}
+.won-felt span {
+  display: block; height: 100%; border-radius: 10px;
+  background: radial-gradient(80% 90% at 50% 35%, var(--felt-light), var(--felt-a) 45%, var(--felt-b) 100%);
+  box-shadow: inset 0 0 0 1px rgb(var(--brass-rgb) / .35);
+}
+.won-cards { display: flex; }
+.won-card {
+  width: 64px; height: 92px; padding: 5px 7px; border-radius: 7px;
+  font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; line-height: 1; color: var(--card-black);
+  background: linear-gradient(160deg, var(--ivory), var(--card-face)); border: 1px solid rgba(0, 0, 0, .2);
+  box-shadow: var(--shadow-2);
+}
+.won-card i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 2rem; }
+.won-card.red { color: var(--card-red); }
+.won-card:first-child { transform: rotate(-9deg) translateX(10px); }
+.won-card + .won-card { transform: rotate(7deg) translateX(-10px); box-shadow: 0 0 0 2px var(--gold), var(--shadow-2); }
+.won-cards[data-style="antiche"] .won-card { background: linear-gradient(160deg, #f8eed6, #e6d3a8); color: #2a2016; font-family: Georgia, "Times New Roman", serif; }
+.won-cards[data-style="antiche"] .won-card.red { color: #8f2a1d; }
+.won-cards[data-style="quattro"] .won-card[data-suit="C"] { color: #17803d; }
+.won-cards[data-style="oro"] .won-card { background: var(--foil); color: #3a2804; }
+.won-title {
+  padding: .5rem 1.4rem; border-radius: 4px; box-shadow: var(--shadow-2);
+  font-family: var(--font-display); font-size: var(--fs-section); font-weight: 700; color: var(--on-gold); background: var(--foil);
+}
+.won-medal { width: 84px; }
+.won-medal svg { display: block; width: 100%; height: auto; }
+.won-spark { position: absolute; color: #f2d67a; line-height: 1; animation: pop .45s cubic-bezier(.2, .8, .2, 1) .8s backwards; }
+.won-spark.s1 { left: 10%; top: 0; font-size: 20px; }
+.won-spark.s2 { right: 8%; top: 32%; font-size: 13px; animation-delay: .95s; }
+.won-spark.s3 { left: 24%; bottom: 0; font-size: 15px; animation-delay: 1.1s; }
+
+/* Sotto: a sinistra il ritorno (un link), a destra Riprova e il pulsante d'oro. */
+.result-actions { margin-top: 1rem; align-items: center; }
+.result-actions .linklike { flex: none; margin-right: auto; min-height: var(--btn-h); padding: 0 .2rem; font-weight: 600; color: var(--ink-soft); }
+.result-actions .primary, .result-actions .ghost { flex: 0 1 auto; width: auto; min-width: 9rem; }
+/* Il pulsante d'oro sta sempre in fondo a destra, chiunque sia. */
+.result-actions .primary { order: 1; }
 
 /* --- Personalizza: l'anteprima e i campioni --- */
 
@@ -1332,8 +1440,6 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
    (avorio, come le carte) e accanto il mese, il distintivo e il risultato da
    condividere. I distintivi sono medaglie: il metallo e' quello delle carte. */
 
-/* Con la sfida i riquadri di "Da solo" sono quattro: due per riga, l'icona di fianco. */
-.quad .solo-modes { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .day-slip {
   width: 44px; flex: none; display: flex; flex-direction: column; align-items: center;
   border-radius: var(--r-card); overflow: hidden; background: var(--ivory);
@@ -1569,17 +1675,17 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 /* Chi chiede meno movimento al sistema: niente che vola o pulsa, solo dissolvenze brevi. */
 @media (prefers-reduced-motion: reduce) {
   .turn-badge, .your-turn .felt, .player-seat.turn.self, .camp-mission.now .m-disc,
-  #campResultUnlocked::before, .bubble { animation: none; }
+  .bubble { animation: none; }
   .your-turn .felt {
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .45), inset 0 12px 30px rgba(0, 0, 0, .35),
                 inset 0 -24px 40px rgba(0, 0, 0, .35), 0 0 0 3px rgb(var(--brass-rgb) / .55), 0 18px 40px rgba(0, 0, 0, .55);
   }
-  .hand .card.deal, .hand .card.reveal, .trick .card, .camp-result-stars .lit {
+  .hand .card.deal, .hand .card.reveal, .trick .card, .result-stars svg, .result-stars .lit svg, .won-art, .won-spark {
     animation: fade .2s ease-out backwards;
   }
   .trick .card.still { animation: none; }
   .trick .card.collect { animation: fade-out .2s ease-out var(--t0, 0ms) forwards; }
-  #campResultUnlocked::after { display: none; }
+  .won-felt::after, .won-title::after, .won-card + .won-card::after { display: none; }
   :root[data-cards="oro"] .card::after { animation: none; display: none; }
 }
 @keyframes fade-out { to { opacity: 0; } }
@@ -1612,6 +1718,12 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 }
 
 @media (max-width: 560px) {
+  /* Stretti in verticale: il premio sotto le stelle e la classifica. */
+  .has-prize .result-body { grid-template-columns: minmax(0, 1fr); }
+  /* I due pulsanti si dividono la riga; il ritorno, un link, va sotto. */
+  .result-actions { flex-wrap: wrap; }
+  .result-actions .primary, .result-actions .ghost { flex: 1 1 0; min-width: 0; }
+  .result-actions .linklike { order: 2; flex-basis: 100%; margin: 0; text-align: center; }
   .topbar-info .chip { font-size: var(--fs-label); padding: .2rem .45rem; }
   .brand { font-size: .95rem; letter-spacing: .08em; }
   .topbar { flex-wrap: wrap; gap: .3rem .5rem; padding: .4rem .6rem; }
@@ -1642,12 +1754,10 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 }
 
 @media (max-width: 420px) {
-  .solo-modes { grid-auto-flow: row; grid-auto-rows: 1fr; }
-  /* Uno sotto l'altro c'e' spazio: l'icona torna di fianco. */
-  .trio .solo-modes .tile { flex-direction: row; align-items: center; gap: .8rem; padding: .55rem .9rem .55rem .6rem; }
+  /* Stretti: un riquadro per riga. I due grandi restano gemelli, uno sopra l'altro. */
+  .solo-modes > .solo-cell, .solo-modes > .tile { grid-column: 1 / -1; }
   .seat-row { gap: .45rem; padding-right: .1rem; }
   .seat-row .kick { min-width: 32px; }
-  .quad .solo-modes { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 340px) {
@@ -1758,21 +1868,21 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .home-name input { min-height: 32px; padding: .15rem .45rem; }
   .profile-title { margin-top: .1rem; }
   .home-main { gap: .5rem; }
-  .home .panel { padding: .45rem .6rem; }
-  .home .panel h2 { margin-bottom: .3rem; }
+  .home-group h2 { margin-bottom: .3rem; }
   .panel .hint { display: none; }
   .solo-modes { gap: .4rem; }
-  .tile-progress { height: 3px; margin: .2rem 0 .1rem; }
+  .tile-progress { height: 3px; }
   .tile { min-height: 40px; margin-top: .4rem; padding: .3rem .6rem .3rem .35rem; gap: .5rem; }
   .tile-icon { width: 30px; height: 30px; }
   .tile-icon svg { width: 18px; height: 18px; }
-  .trio .solo-modes .tile { gap: .3rem; padding: .4rem .55rem; }
-  .friends-row { margin-top: 0; gap: .4rem; flex-wrap: nowrap; }
-  .friends-row .primary { padding: .3rem .7rem; margin-bottom: 4px; }
-  .join-row { flex: 0 1 auto; }
-  .join-row label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .join-row input { width: 5.6em; min-height: var(--btn-h); padding: .2rem .4rem; }
-  .join-row .ghost { padding: .3rem .7rem; }
+  .solo-cell.big .tile { gap: .25rem; padding: .45rem .6rem .5rem; }
+  .tile-head { gap: .45rem; }
+  .tile-kicker { letter-spacing: .1em; }
+  .tile-cta { padding: .25rem .7rem; }
+  .friends-band { flex-wrap: nowrap; padding: .3rem .4rem .3rem .45rem; gap: .5rem; }
+  .friends-band .tile-sub { display: none; }
+  .friends-band .primary, .friends-band .ghost:not(.icon-btn) { padding: .3rem .7rem; }
+  .join-row input { min-height: var(--btn-h); padding: .2rem .4rem; }
 
   .lobby { padding: .35rem .6rem; }
   /* Il riquadro prende tutta l'altezza: "Inizia la partita" sta in basso a
@@ -1834,12 +1944,21 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .mission-goals li { padding: .05rem 0; }
   .mission-sheet .end-actions { margin-top: .5rem; }
   /* Fine missione: tutto, pulsanti compresi, in 320px d'altezza senza scorrere. */
-  .camp-result-stars { margin: 0 0 .2rem; }
-  .camp-result-stars svg { width: 30px; height: 30px; }
-  .result-sheet .mission-goals { margin-bottom: .3rem; }
-  .result-sheet .mission-goals li { padding: 0; }
-  #campResultScore { margin-bottom: .4rem; }
-  #campResultUnlocked { padding: .3rem 1.6rem; margin-bottom: .2rem; }
+  .result-head { margin-bottom: .35rem; }
+  .result-body { gap: .7rem; }
+  .result-main { gap: .45rem; }
+  .result-stars { gap: .4rem; }
+  .result-stars li { gap: .15rem; }
+  .result-stars svg { width: 30px; height: 30px; }
+  .result-rank { padding: .3rem .6rem; gap: 0 1rem; }
+  .won-prize { padding: .4rem .5rem; gap: .15rem; }
+  .won-stage { min-height: 72px; }
+  .won-felt { width: 92px; height: 64px; padding: 6px; border-radius: 12px; }
+  .won-card { width: 44px; height: 64px; font-size: .85rem; padding: 4px 5px; }
+  .won-card i { font-size: 1.4rem; }
+  .won-title { padding: .3rem 1rem; }
+  .won-medal { width: 54px; }
+  .result-actions { margin-top: .5rem; }
   /* Personalizza: anteprima a sinistra, ferma, scelte a destra. Si vede
      l'effetto di ogni scelta senza scorrere. */
   .style-sheet { display: grid; grid-template-columns: 190px minmax(0, 1fr); column-gap: 1rem; align-content: start; }
@@ -1914,9 +2033,10 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   .day-stars { font-size: 8px; letter-spacing: 0; }
   .home { padding-top: .2rem; padding-bottom: .2rem; }
   .home-main { gap: .35rem; }
-  .home .panel { padding-top: .35rem; padding-bottom: .35rem; }
-  .home .panel h2 { margin-bottom: .15rem; }
+  .home-group h2 { margin-bottom: .15rem; }
   .tile { padding-top: .2rem; padding-bottom: .2rem; }
+  .solo-cell.big .tile { padding-top: .35rem; padding-bottom: .4rem; }
+  .friends-band { padding-top: .2rem; padding-bottom: .2rem; }
   .solo-modes { gap: .3rem; }
   .dialog .primary, .dialog .ghost:not(.icon-btn), .lobby .primary, .lobby .ghost { min-height: var(--btn-h); }
   #btnCloseBadges { min-height: 32px; }
@@ -2057,6 +2177,12 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   background: var(--panel); border-color: var(--panel-line); box-shadow: var(--shadow-2);
 }
 [data-mode="office"] .tile-icon { background: var(--accent-soft); border-color: var(--panel-line); }
+/* I due riquadri grandi: niente panno, una scheda come le altre; il finto pulsante e' piatto. */
+[data-mode="office"] .solo-cell.big .tile,
+[data-mode="office"] .friends-band { background: var(--panel); border-color: var(--panel-line); box-shadow: var(--shadow-2); }
+[data-mode="office"] .solo-cell.big .tile-title { font-family: var(--font); font-weight: 700; }
+[data-mode="office"] .tile-kicker { color: var(--ink-dim); }
+[data-mode="office"] .tile-cta { box-shadow: none; }
 [data-mode="office"] .seat-row.empty { background: none; box-shadow: none; }
 
 /* Iniziali piatte, come i contatti di una chat di lavoro. */
@@ -2123,11 +2249,16 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 [data-mode="office"] .hand .card.reveal,
 [data-mode="office"] .trick .card,
 [data-mode="office"] .camp-mission.now .m-disc,
-[data-mode="office"] .camp-result-stars .lit,
+[data-mode="office"] .result-stars svg,
+[data-mode="office"] .won-art,
+[data-mode="office"] .won-prize .eyebrow,
+[data-mode="office"] .won-name,
 [data-mode="office"] .dialog,
-[data-mode="office"] #campResultUnlocked::before,
 [data-mode="office"] .bid-panel { animation: none; }
-[data-mode="office"] #campResultUnlocked::after { display: none; }
+[data-mode="office"] .won-spark,
+[data-mode="office"] .won-felt::after,
+[data-mode="office"] .won-title::after,
+[data-mode="office"] .won-card + .won-card::after { display: none; }
 [data-mode="office"] .your-turn .felt { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 [data-mode="office"] .turn-badge {
   text-transform: none; letter-spacing: 0; font-weight: 600;
@@ -2144,9 +2275,10 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 [data-mode="office"] .prize-art span,
 [data-mode="office"] .camp-rewards li::before,
 [data-mode="office"] #styleFelt .ghost::before { background: var(--accent-soft); box-shadow: none; }
-[data-mode="office"] .camp-result-stars .lit { filter: none; }
-[data-mode="office"] .camp-result-stars .lit path { fill: var(--gold); stroke: var(--gold); }
-[data-mode="office"] #campResultUnlocked { background: var(--panel); }
+[data-mode="office"] .result-stars .lit svg { filter: none; animation: none; }
+[data-mode="office"] .result-stars .lit path { fill: var(--gold); stroke: var(--gold); }
+[data-mode="office"] .won-prize, [data-mode="office"] .result-rank { background: var(--panel); border-color: var(--panel-line); }
+[data-mode="office"] .won-felt, [data-mode="office"] .won-card, [data-mode="office"] .won-title { box-shadow: none; }
 [data-mode="office"] .style-preview { background: var(--felt-a) padding-box, var(--panel-line) border-box; box-shadow: none; }
 
 [data-mode="office"] .log div { border-bottom-color: var(--panel-line); }

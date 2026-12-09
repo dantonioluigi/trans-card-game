@@ -248,6 +248,9 @@ loadApp();
 check(await until(() => prop("screenLobby", "hidden") === false), "l'app non e' arrivata alla lobby");
 check(prop("screenGame", "hidden") === true, "in lobby lo schermo di gioco dovrebbe essere nascosto");
 check(!updateShown(), "l'avviso di aggiornamento e' comparso mentre l'app entrava al tavolo");
+// Tornando in home dal link, il codice e' gia' scritto e la riga per entrare e' aperta.
+check(prop("joinRow", "hidden") === false && prop("friendsActions", "hidden") === true && prop("codeJoin", "value") === "ABCD",
+      `home dopo il link: riga ${prop("joinRow", "hidden")}, codice ${prop("codeJoin", "value")}`);
 
 /* ------------------------------------------- nascondere, segnalare, escludere */
 
@@ -485,6 +488,15 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
 
 {
   campaignModule = await import("../js/campaign.js"); // mette window.TRANS_CAMPAIGN
+  // Chi non ha mai giocato: capitolo 1, nessuna stella, il pulsante dice «Inizia».
+  localStore.delete("trans.campaign");
+  loc.hash = "";
+  loadApp();
+  await sleep(10);
+  check(prop("campaignChapter", "textContent") === "Capitolo 1 di 5" && prop("campaignMini", "textContent") === "0 stelle su 90"
+        && prop("campaignCta", "textContent") === "Inizia",
+        `campagna nuova in home: ${prop("campaignChapter", "textContent")} / ${prop("campaignMini", "textContent")} / ${prop("campaignCta", "textContent")}`);
+
   // Chi arriva dalla prima campagna (progressi v1): il primo capitolo di allora finito
   // con tutte le stelle. Le missioni ora stanno in capitoli diversi, ma stelle e premi
   // di allora restano.
@@ -499,7 +511,10 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   await sleep(10);
   check(prop("campaignPanel", "hidden") === false, "in home manca il pannello della campagna");
   check(prop("btnStyle", "hidden") === false, "in home manca Personalizza in alto");
-  check(String(prop("campaignMini", "textContent")).startsWith("4/30 missioni · 12/90"), `avanzamento in home: ${prop("campaignMini", "textContent")}`);
+  check(prop("campaignMini", "textContent") === "12 stelle su 90" && prop("campaignCta", "textContent") === "Continua",
+        `avanzamento in home: ${prop("campaignMini", "textContent")} / ${prop("campaignCta", "textContent")}`);
+  check(prop("campaignChapter", "textContent") === "Capitolo 1 di 5" && prop("campaignNext", "textContent") === "Missione 2 · L'impiccato",
+        `missione da giocare in home: ${prop("campaignChapter", "textContent")} / ${prop("campaignNext", "textContent")}`);
 
   created.length = 0;
   click("btnCampaign");
@@ -590,8 +605,44 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   check(prop("campResultTitle", "textContent") === (saved.done ? "Missione compiuta!" : "Missione non riuscita"),
         "il titolo dell'esito non corrisponde a quello salvato");
   check(prop("btnCampNext", "hidden") === false, "dopo una missione aperta manca «Prossima missione»");
+  // Le tre stelle (obiettivo e due bonus) accese come quelle salvate, la classifica
+  // con te in evidenza, e un solo pulsante d'oro: avanti se vinta, «Riprova» se persa.
+  const starRows = created.filter((s) => /^(lit )?s[123]$/.test(s.className)).slice(-3);
+  check(starRows.length === 3 && starRows.map((s) => s.className.startsWith("lit ")).join() === [saved.done, ...saved.stars].join(),
+        `stelle all'esito: ${starRows.map((s) => s.className)} invece di ${[saved.done, ...saved.stars]}`);
+  const rankRows = created.filter((s) => /^<span>\d+\. /.test(s.innerHTML));
+  const lastRank = rankRows.slice(rankRows.findLastIndex((s) => s.innerHTML.startsWith("<span>1. ")));
+  check(lastRank.length > 1 && lastRank.filter((s) => s.className === "me").map((s) => s.innerHTML.includes(". Luigi<")).join() === "true",
+        `classifica all'esito senza te in evidenza: ${lastRank.map((s) => s.className + " " + s.innerHTML)}`);
+  check(prop("btnCampNext", "className") === (saved.done ? "primary" : "ghost")
+        && prop("btnCampRetry", "className") === (saved.done ? "ghost" : "primary"),
+        `pulsante d'oro all'esito: avanti ${prop("btnCampNext", "className")}, riprova ${prop("btnCampRetry", "className")}`);
 
   check(String(prop("goalsNote", "textContent")).startsWith("★ = riuscito"), "durante la missione il riquadro aperto non si aggiorna");
+
+  // Chiudere il torneo sblocca un titolo e un panno: all'esito si vede il panno,
+  // che e' il premio piu' bello da guardare, con i nomi di tutti e due.
+  const keep = ["trans.campaign", "trans.look"].map((k) => [k, localStore.get(k)]);
+  const almost = JSON.parse(localStore.get("trans.campaign"));
+  for (const m of campaignModule.MISSIONS.filter((m) => m.chapter === "torneo")) {
+    almost.missions[m.id] = { done: true, stars: [false, false], best: 30, tries: 1 };
+  }
+  delete almost.missions["mani-pulite"];
+  localStore.set("trans.campaign", JSON.stringify(almost));
+  // Persa: niente premio, la prossima resta li' accanto ma l'oro va a «Riprova».
+  campaignHandlers.onMessage({ type: "campaign_result", mission: "mani-pulite", goal: false, stars: [false, false], score: 5, margin: -20, won: false });
+  check(prop("campResultPrize", "hidden") === true && prop("btnCampNext", "hidden") === false
+        && prop("btnCampNext", "className") === "ghost" && prop("btnCampRetry", "className") === "primary",
+        `missione persa: premio nascosto ${prop("campResultPrize", "hidden")}, avanti ${prop("btnCampNext", "className")}, riprova ${prop("btnCampRetry", "className")}`);
+  campaignHandlers.onMessage({ type: "campaign_result", mission: "mani-pulite", goal: true, stars: [false, false], score: 30, margin: 1, won: true });
+  check(prop("campResultPrize", "hidden") === false && prop("campResultKicker", "textContent") === "Hai sbloccato"
+        && prop("campResultUnlocked", "textContent") === "Campione del torneo, Tavolo bordeaux",
+        `premio all'esito: ${prop("campResultKicker", "textContent")} / ${prop("campResultUnlocked", "textContent")}`);
+  check(String(prop("campResultArt", "innerHTML")).includes('class="won-art won-felt" data-felt="bordeaux"'),
+        `il premio mostrato non e' il panno: ${prop("campResultArt", "innerHTML")}`);
+  check(prop("btnCampNext", "className") === "primary" && prop("btnCampRetry", "className") === "ghost",
+        `missione vinta: avanti ${prop("btnCampNext", "className")}, riprova ${prop("btnCampRetry", "className")}`);
+  for (const [k, v] of keep) v === undefined ? localStore.delete(k) : localStore.set(k, v);
 
   click("btnCampBack");
   check(prop("screenCampaign", "hidden") === false && prop("campResultOverlay", "hidden") === true,
@@ -630,7 +681,8 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   globalThis.confirm = () => true;
   tap(7);
   check(stars() === campaignModule.STAR_TOTAL, "sette tocchi e conferma non sbloccano tutto");
-  check(String(prop("campaignMini", "textContent")).startsWith("30/30"), "dopo lo sblocco la home mostra ancora i vecchi progressi");
+  check(prop("campaignMini", "textContent") === "90 stelle su 90" && prop("campaignChapter", "textContent") === "Capitolo 5 di 5",
+        `dopo lo sblocco la home mostra ancora i vecchi progressi: ${prop("campaignMini", "textContent")} / ${prop("campaignChapter", "textContent")}`);
 
   // Una missione dei compiti: le note nella scheda, e in mano le carte del compito col sigillo.
   created.length = 0;
@@ -655,6 +707,19 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   click("btnLeave");
   check(prop("screenCampaign", "hidden") === false, "«Esci» dai compiti non torna alla campagna");
 
+  // Vinto il gran finale non c'e' una prossima missione, e «Riprova» non e' d'oro.
+  created.length = 0;
+  renderCampaignAgain();
+  const last = campaignModule.MISSIONS[campaignModule.MISSIONS.length - 1];
+  created.filter((s) => typeof s.className === "string" && s.className.startsWith("camp-mission")).find((c) => String(c.innerHTML).includes("Il gran finale")).onclick();
+  click("btnMissionStart");
+  check(await until(() => prop("screenGame", "hidden") === false), "il gran finale non parte");
+  campaignHandlers.onMessage({ type: "campaign_result", mission: last.id, goal: true, stars: [true, true], score: 90, margin: 30, won: true });
+  check(prop("campResultOverlay", "hidden") === false && prop("btnCampNext", "hidden") === true && prop("btnCampRetry", "className") === "ghost",
+        `dopo il gran finale: prossima nascosta ${prop("btnCampNext", "hidden")}, riprova ${prop("btnCampRetry", "className")}`);
+  click("btnCampBack");
+  check(prop("screenCampaign", "hidden") === false, "dopo il gran finale «Campagna» non torna alla campagna");
+
   // Dalla missione alla lobby contro i bot, senza riaprire l'app: in alto niente obiettivo.
   click("btnCampHome");
   click("btnBots");
@@ -676,6 +741,11 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   loadApp();
   await sleep(10);
   check(prop("botsHint", "hidden") === false, "manca 'anche senza rete' dove il tavolo vive nella pagina");
+  // «Ho un codice» apre la riga del codice al posto dei due pulsanti; la × la richiude.
+  click("btnHaveCode");
+  check(prop("joinRow", "hidden") === false && prop("friendsActions", "hidden") === true, "«Ho un codice» non apre la riga del codice");
+  click("btnJoinBack");
+  check(prop("joinRow", "hidden") === true && prop("friendsActions", "hidden") === false, "la × non richiude la riga del codice");
   // Un errore si vede come errore; la conferma di una copia no (piu' sotto, la sfida del giorno).
   element("playerName").value = "";
   click("btnJoin");
@@ -967,9 +1037,19 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
     type: "campaign_result", mission: mission.id, goal: true, stars: [true, false], score: 40, margin: 6, won: true,
     squares: spec.schedule.map(() => true),
   });
-  check(prop("campResultUnlocked", "hidden") === false && prop("campResultUnlocked", "textContent") === `Nuovo distintivo: Bronzo di ${monthName}!`,
-        `distintivo all'esito: ${prop("campResultUnlocked", "textContent")}`);
+  check(prop("campResultPrize", "hidden") === false && prop("campResultKicker", "textContent") === "Nuovo distintivo"
+        && prop("campResultUnlocked", "textContent") === `Bronzo di ${monthName}` && String(prop("campResultArt", "innerHTML")).includes("<svg"),
+        `distintivo all'esito: ${prop("campResultKicker", "textContent")} / ${prop("campResultUnlocked", "textContent")}`);
+  check(prop("btnCampShare", "className") !== "ghost" && prop("btnCampRetry", "className") === "ghost",
+        "nella sfida il pulsante d'oro non e' «Condividi»");
   check(record().earned[month] && record().earned[month].bronzo === today && record().days[today].tries === 2, "il bronzo non e' stato salvato");
+  // Anche persa, nella sfida il pulsante d'oro resta «Condividi».
+  dailyHandlers.onMessage({
+    type: "campaign_result", mission: mission.id, goal: false, stars: [false, false], score: 0, margin: -20, won: false,
+    squares: spec.schedule.map(() => false),
+  });
+  check(prop("campResultTitle", "textContent") === "Sfida non riuscita" && prop("campResultPrize", "hidden") === true
+        && prop("btnCampRetry", "className") === "ghost", `sfida persa: ${prop("campResultTitle", "textContent")}, riprova ${prop("btnCampRetry", "className")}`);
 
   // Indietro alla sfida: "Riprova", e il risultato da condividere.
   created.length = 0;

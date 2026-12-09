@@ -56,42 +56,50 @@
 
     <!-- Due strade, come nelle app di giochi di carte: da soli o con gli altri. -->
     <div class="home-main">
-      <!-- La partita classica, la Partita speciale e la campagna pesano uguale:
-           riquadri gemelli, la partita prima perche' e' il cuore del gioco. -->
-      <div class="panel" id="soloPanel">
+      <!-- La partita da 10 o 20 round e' il cuore del gioco: lei e la campagna sono
+           i due riquadri grandi, gemelli, la partita per prima. Sotto, piu' piccole,
+           la sfida del giorno e la Partita speciale. -->
+      <div class="home-group" id="soloPanel">
         <h2 class="eyebrow dim" data-i18n="home.solo">Da solo</h2>
         <div class="solo-modes">
-          <button class="tile" id="btnBots" type="button">
-            <span class="tile-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 4v4M9.5 13h.01M14.5 13h.01M10 16.5h4"/></svg>
-            </span>
-            <span class="tile-copy">
-              <span class="tile-title" data-i18n="home.bots">Partita contro i bot</span>
-              <span class="tile-sub" data-i18n="home.bots_sub">10 o 20 round, da 2 a 7 giocatori</span>
-              <span class="tile-sub" id="botsHint" data-i18n="home.bots_hint" hidden>Si gioca anche senza rete.</span>
-            </span>
-          </button>
-          <!-- Partita speciale e campagna ci sono solo dove esiste il tavolo nella
-               pagina (sito statico e app): col server Python no. -->
-          <button class="tile" id="btnSpecialGame" type="button" hidden>
-            <span class="tile-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/></svg>
-            </span>
-            <span class="tile-copy">
-              <span class="tile-title" data-i18n="home.special">Partita speciale</span>
-              <span class="tile-sub" data-i18n="home.special_sub">Jolly, Fuga, Matto e un modificatore ogni tanto</span>
-            </span>
-          </button>
-          <div class="solo-cell" id="campaignPanel" hidden>
-            <button class="tile" id="btnCampaign" type="button">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/></svg>
+          <div class="solo-cell big">
+            <button class="tile" id="btnBots" type="button">
+              <span class="tile-head">
+                <span class="tile-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 4v4M9.5 13h.01M14.5 13h.01M10 16.5h4"/></svg>
+                </span>
+                <span class="tile-copy">
+                  <span class="tile-kicker" data-i18n="home.bots_kicker">La partita classica</span>
+                  <span class="tile-title" data-i18n="home.bots">Partita contro i bot</span>
+                </span>
               </span>
-              <span class="tile-copy">
-                <span class="tile-title" data-i18n="camp.title">Campagna</span>
-                <span class="tile-sub" id="campaignNext"></span>
-                <span class="progress tile-progress" aria-hidden="true"><span id="campaignBarHome"></span></span>
-                <span class="tile-sub" id="campaignMini"></span>
+              <span class="tile-sub" data-i18n="home.bots_sub">10 o 20 round, da 2 a 7 giocatori</span>
+              <span class="tile-foot">
+                <span class="tile-sub" id="botsHint" data-i18n="home.bots_hint" hidden>Anche senza rete.</span>
+                <span class="tile-cta" data-i18n="camp.play">Gioca</span>
+              </span>
+            </button>
+          </div>
+          <!-- Campagna, sfida del giorno e Partita speciale ci sono solo dove esiste
+               il tavolo nella pagina (sito statico e app): col server Python no. -->
+          <div class="solo-cell big" id="campaignPanel" hidden>
+            <button class="tile" id="btnCampaign" type="button">
+              <span class="tile-head">
+                <span class="tile-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4zM9 4v14M15 6v14"/></svg>
+                </span>
+                <span class="tile-copy">
+                  <span class="tile-kicker" id="campaignChapter"></span>
+                  <span class="tile-title" data-i18n="camp.title">Campagna</span>
+                </span>
+              </span>
+              <span class="tile-sub" id="campaignNext"></span>
+              <span class="tile-foot">
+                <span class="tile-meter">
+                  <span class="progress tile-progress" aria-hidden="true"><span id="campaignBarHome"></span></span>
+                  <span class="tile-sub" id="campaignMini"></span>
+                </span>
+                <span class="tile-cta" id="campaignCta"></span>
               </span>
             </button>
           </div>
@@ -108,22 +116,39 @@
               </span>
             </button>
           </div>
+          <button class="tile" id="btnSpecialGame" type="button" hidden>
+            <span class="tile-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/></svg>
+            </span>
+            <span class="tile-copy">
+              <span class="tile-title" data-i18n="home.special">Partita speciale</span>
+              <span class="tile-sub" data-i18n="home.special_sub">Jolly, Fuga, Matto e un modificatore ogni tanto</span>
+            </span>
+          </button>
         </div>
       </div>
 
-      <div class="panel" id="friendsPanel">
-        <h2 class="eyebrow dim" data-i18n="home.friends">Con gli amici</h2>
-        <p class="hint" data-i18n="home.create_hint">Ricevi un codice di 4 lettere da passare agli altri. Puoi riempire i posti liberi con i bot.</p>
-        <div class="friends-row">
-          <span class="tile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M17 15c2.5.3 4 2.2 4 5"/></svg>
-          </span>
+      <!-- Con gli amici: una fascia, due strade. Il codice si scrive solo dopo
+           «Ho un codice» (o arriva gia' scritto dal link condiviso). -->
+      <div class="friends-band" id="friendsPanel">
+        <span class="tile-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M17 15c2.5.3 4 2.2 4 5"/></svg>
+        </span>
+        <span class="tile-copy">
+          <h2 class="tile-title" data-i18n="home.friends">Con gli amici</h2>
+          <span class="tile-sub" data-i18n="home.friends_sub">Un codice di 4 lettere, senza account</span>
+        </span>
+        <div class="friends-actions" id="friendsActions">
+          <button class="ghost" id="btnHaveCode" type="button" data-i18n="home.have_code">Ho un codice</button>
           <button class="primary" id="btnCreate" type="button" data-i18n="home.create">Crea un tavolo</button>
-          <div class="join-row">
-            <label for="codeJoin" data-i18n="home.code">Hai un codice?</label>
-            <input id="codeJoin" maxlength="4" placeholder="ABCD" class="code-input" autocapitalize="characters">
-            <button class="ghost" id="btnJoin" type="button" data-i18n="home.join">Entra</button>
-          </div>
+        </div>
+        <div class="join-row" id="joinRow" hidden>
+          <label for="codeJoin" class="sr-only" data-i18n="home.code">Codice del tavolo</label>
+          <input id="codeJoin" maxlength="4" placeholder="ABCD" class="code-input" autocapitalize="characters">
+          <button class="primary" id="btnJoin" type="button" data-i18n="home.join">Entra</button>
+          <button class="ghost icon-btn" id="btnJoinBack" type="button" data-i18n-attr="aria-label:home.code_back" aria-label="Indietro">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
         </div>
       </div>
       <p class="status" id="homeStatus" hidden></p>
@@ -409,18 +434,31 @@
 </div>
 
 <div class="overlay" id="campResultOverlay" hidden>
-  <div class="dialog wide-dialog scrollable result-sheet">
-    <h2 id="campResultTitle"></h2>
-    <p class="camp-result-stars" id="campResultStars" role="img"></p>
-    <ul class="mission-goals" id="campResultGoals"></ul>
-    <p class="dialog-sub" id="campResultScore"></p>
-    <p class="winner" id="campResultUnlocked" hidden></p>
-    <div class="end-actions">
-      <button class="primary" id="btnCampRetry" type="button" data-i18n="camp.retry">Riprova</button>
-      <button class="primary" id="btnCampNext" type="button" data-i18n="camp.next">Prossima missione</button>
+  <!-- L'esito: a sinistra le tre stelle (ognuna con la sua frase) e la
+       classifica, a destra il premio appena sbloccato, che si gira e brilla.
+       Un solo pulsante d'oro: quello da toccare adesso. -->
+  <div class="dialog scrollable result-sheet" id="campResultSheet" role="dialog" aria-labelledby="campResultTitle">
+    <div class="result-head">
+      <h2 id="campResultTitle"></h2>
+      <span class="result-where" id="campResultWhere"></span>
+    </div>
+    <div class="result-body">
+      <div class="result-main">
+        <ol class="result-stars" id="campResultStars"></ol>
+        <ol class="result-rank" id="campResultRank"></ol>
+      </div>
+      <div class="won-prize" id="campResultPrize" hidden>
+        <div class="won-stage" id="campResultArt"></div>
+        <span class="eyebrow" id="campResultKicker"></span>
+        <span class="won-name" id="campResultUnlocked"></span>
+      </div>
+    </div>
+    <div class="end-actions result-actions">
+      <button class="linklike" id="btnCampBack" type="button" data-i18n="camp.back">Campagna</button>
+      <button class="linklike" id="btnDailyBack" type="button" data-i18n="daily.title" hidden>Sfida del giorno</button>
+      <button class="ghost" id="btnCampRetry" type="button" data-i18n="camp.retry">Riprova</button>
       <button class="primary" id="btnCampShare" type="button" data-i18n="daily.share" hidden>Condividi</button>
-      <button class="ghost" id="btnCampBack" type="button" data-i18n="camp.back">Campagna</button>
-      <button class="ghost" id="btnDailyBack" type="button" data-i18n="daily.title" hidden>Sfida del giorno</button>
+      <button class="primary" id="btnCampNext" type="button" data-i18n="camp.next">Prossima missione</button>
     </div>
   </div>
 </div>

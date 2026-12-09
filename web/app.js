@@ -1645,16 +1645,16 @@
     const progress = loadProgress();
     const stars = C.totalStars(progress);
     const done = C.missionsDone(progress);
-    $("campaignMini").textContent = t("camp.progress", {
-      done: num(done), total: num(C.MISSIONS.length),
-      stars: num(stars), max: num(C.STAR_TOTAL),
-    });
+    $("campaignMini").textContent = t("camp.stars_of", { stars: num(stars), max: num(C.STAR_TOTAL) });
     $("campaignBarHome").style.width = Math.round((100 * stars) / C.STAR_TOTAL) + "%";
-    // Dove eri rimasto: la missione da giocare adesso.
+    // Dove eri rimasto: la missione da giocare adesso, e il suo capitolo.
     const next = nextUp(C, progress);
     $("campaignNext").textContent = next
       ? t("camp.mission_n", { n: C.MISSIONS.indexOf(next) + 1, title: L(next.title) })
       : t("camp.all_done");
+    const chapter = C.CHAPTERS.findIndex((c) => c.id === (next || C.MISSIONS[C.MISSIONS.length - 1]).chapter);
+    $("campaignChapter").textContent = t("camp.chapter_of", { n: chapter + 1, total: C.CHAPTERS.length });
+    $("campaignCta").textContent = t(done || stars ? "camp.continue" : "camp.begin");
   }
 
   function showCampaign() {
@@ -2007,36 +2007,97 @@
   }
 
   function fillMissionResult() {
+    const C = camp();
     const mission = runMission();
     const result = app.run && app.run.result;
     if (!mission || !result) return;
     const day = app.run.daily ? app.run.daily.date : null;
     $("campResultTitle").textContent = t(day ? (result.goal ? "daily.won" : "daily.lost") : result.goal ? "camp.won" : "camp.lost");
     $("campResultTitle").classList.toggle("won", !!result.goal);
-    // Tre stelle: quelle prese si accendono una dopo l'altra.
-    const got = [result.goal, ...result.stars].filter(Boolean).length;
-    $("campResultStars").innerHTML = [1, 2, 3].map((n) =>
-      `<svg class="${n <= got ? "lit " : ""}s${n}" viewBox="0 0 24 24" aria-hidden="true">` +
-      '<path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>').join("");
-    $("campResultStars").setAttribute("aria-label", t("camp.stars_label", { n: got }));
-    fillGoals($("campResultGoals"), [
-      [mission.goal.text, result.goal],
-      ...mission.stars.map((star, i) => [star.text, !!result.stars[i]]),
-    ]);
-    $("campResultScore").textContent = t("camp.score", {
-      score: num(result.score), margin: (Number(result.margin) > 0 ? "+" : "") + num(result.margin),
+    $("campResultWhere").textContent = day
+      ? t("daily.eyebrow", { date: dayName(day) })
+      : t("camp.mission_n", { n: C.MISSIONS.indexOf(mission) + 1, title: L(mission.title) });
+
+    // Tre stelle, ognuna con la sua frase: l'obiettivo e le due bonus. Quelle
+    // prese si accendono una dopo l'altra, quelle mancate arrivano spente.
+    const items = [[mission.goal.text, result.goal], ...mission.stars.map((star, i) => [star.text, !!result.stars[i]])];
+    const stars = $("campResultStars");
+    stars.innerHTML = "";
+    items.forEach(([text, done], i) => {
+      const li = document.createElement("li");
+      li.className = (done ? "lit " : "") + "s" + (i + 1);
+      li.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
+      const label = document.createElement("span");
+      label.textContent = L(text);
+      const state = document.createElement("span");
+      state.className = "sr-only";
+      state.textContent = " (" + t(done ? "camp.star_got" : "camp.star_missed") + ")";
+      label.appendChild(state);
+      li.appendChild(label);
+      stars.appendChild(li);
     });
-    // In campagna i premi sbloccati, nella sfida del giorno il distintivo appena preso.
-    const unlocked = (result.unlocked || []).map((r) => lookName(r.kind, r.value)).filter(Boolean);
-    const news = day
-      ? (result.badge ? t("daily.badge_new", { badge: badgeName(result.badge, day.slice(0, 7)) }) : "")
-      : (unlocked.length ? t("camp.unlocked", { items: unlocked.join(", ") }) : "");
-    $("campResultUnlocked").hidden = !news;
-    $("campResultUnlocked").textContent = news;
-    $("btnCampNext").hidden = !!day || !camp().nextMission(loadProgress(), mission.id);
+    stars.setAttribute("aria-label", t("camp.stars_label", { n: items.filter(([, done]) => done).length }));
+
+    // La classifica della partita appena finita, con te in evidenza.
+    const g = app.state && app.state.game;
+    const rank = $("campResultRank");
+    rank.innerHTML = "";
+    const mine = g && g.players[g.you] ? g.players[g.you].id : null;
+    ((g && g.standings) || []).forEach((row, i) => {
+      const li = document.createElement("li");
+      if (row.id === mine) li.className = "me";
+      li.innerHTML = `<span>${i + 1}. ${escapeHtml(row.name)}</span><b>${num(row.score)}</b>`;
+      rank.appendChild(li);
+    });
+    rank.hidden = !rank.children.length;
+
+    // Il premio: in campagna quello appena sbloccato, nella sfida il distintivo.
+    const unlocked = (result.unlocked || []).filter((r) => lookName(r.kind, r.value));
+    const month = day ? day.slice(0, 7) : null;
+    const badge = day && result.badge ? badgeName(result.badge, month) : "";
+    const prize = day ? !!badge : unlocked.length > 0;
+    $("campResultPrize").hidden = !prize;
+    $("campResultSheet").classList.toggle("has-prize", prize);
+    $("campResultArt").innerHTML = !prize ? ""
+      : (day ? `<span class="won-art won-medal">${medalSvg(result.badge, month, badge).replace(/(id="|#)m(?=[A-Z])/g, "$1w")}</span>` : prizeArt(showcase(unlocked))) +
+        '<span class="won-spark s1" aria-hidden="true">✦</span><span class="won-spark s2" aria-hidden="true">✦</span>' +
+        '<span class="won-spark s3" aria-hidden="true">✦</span>';
+    $("campResultKicker").textContent = t(day ? "daily.badge_kicker" : "camp.unlocked_kicker");
+    $("campResultUnlocked").textContent = day ? badge : unlocked.map((r) => lookName(r.kind, r.value)).join(", ");
+
+    // Al massimo un pulsante d'oro, quello da toccare adesso: vinta, la prossima
+    // missione (dopo il gran finale nessuno); persa, «Riprova» (la prossima, se
+    // e' aperta, resta li' accanto); nella sfida del giorno «Condividi».
+    const next = !day && !!C.nextMission(loadProgress(), mission.id);
+    $("btnCampNext").hidden = !next;
+    $("btnCampNext").className = next && result.goal ? "primary" : "ghost";
     $("btnCampShare").hidden = !day;
+    $("btnCampRetry").className = result.goal || day ? "ghost" : "primary";
     $("btnCampBack").hidden = !!day;
     $("btnDailyBack").hidden = !day;
+  }
+
+  /** Fra piu' premi insieme si mostra il piu' bello da vedere: il panno, poi le carte, poi il titolo. */
+  function showcase(items) {
+    return items.find((r) => r.kind === "felt") || items.find((r) => r.kind === "cards") || items[0];
+  }
+
+  /** L'anteprima del premio: il panno, due carte di quello stile o il nastrino del titolo. */
+  function prizeArt(item) {
+    const value = escapeHtml(item.value);
+    if (item.kind === "felt") return `<span class="won-art won-felt" data-felt="${value}"><span></span></span>`;
+    if (item.kind === "cards") {
+      return `<span class="won-art won-cards" data-style="${value}">` +
+        '<span class="won-card" data-suit="C">K<i>♣\uFE0E</i></span><span class="won-card red" data-suit="H">A<i>♥\uFE0E</i></span></span>';
+    }
+    return `<span class="won-art won-title">${escapeHtml(lookName(item.kind, item.value))}</span>`;
+  }
+
+  /** «Ho un codice»: al posto dei due pulsanti, il campo del codice ed «Entra». */
+  function showJoin(on, focus = true) {
+    $("friendsActions").hidden = on;
+    $("joinRow").hidden = !on;
+    if (focus) $(on ? "codeJoin" : "btnHaveCode").focus();
   }
 
   /** Il nome scritto in home, una volta sola per tutte le modalita'. */
@@ -2676,7 +2737,13 @@
     $("playerName").value = app.name;
     $("playerName").addEventListener("input", renderProfile);
     const hash = location.hash.replace("#", "").toUpperCase();
-    if (hash) $("codeJoin").value = hash;
+    // Arrivati da un link condiviso: il codice e' gia' scritto, manca solo «Entra».
+    if (hash) {
+      $("codeJoin").value = hash;
+      showJoin(true, false);
+    }
+    $("btnHaveCode").onclick = () => showJoin(true);
+    $("btnJoinBack").onclick = () => showJoin(false);
 
     $("btnCreate").onclick = () => {
       const name = homeName();
