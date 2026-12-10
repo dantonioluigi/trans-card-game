@@ -398,7 +398,30 @@ def test_excluded_during_a_game_the_seat_goes_to_a_bot_with_a_bot_name(client):
             with deadline(20):
                 state = state_until(host, lambda s: all(p["name"] != "Anna" for p in s["game"]["players"]))
             seat = state["game"]["players"][1]
-            assert seat["is_bot"] and seat["id"] != anna and seat["name"].startswith("Bot")
+            assert seat["is_bot"] and seat["id"] != anna and seat["name"] == "Il Ragioniere"
+
+
+def test_bots_take_the_first_free_character_name_of_their_level(client):
+    with client.websocket_connect("/ws") as host:
+        join(host, "Il Ragioniere")
+        next_state(host)
+        for level in ["normale", "normale", "facile", "esperto"]:
+            host.send_json({"type": "add_bot", "level": level})
+            state = next_state(host)
+        assert [s["name"] for s in state["seats"]] == [
+            "Il Ragioniere", "La Professoressa", "Il Conte", "Nonna Pina", "La Sfinge",
+        ]
+
+
+def test_the_bot_names_are_the_same_as_in_the_javascript_table():
+    import pathlib
+    import re as regex
+
+    source = (pathlib.Path(__file__).resolve().parents[1] / "site" / "js" / "room.js").read_text(encoding="utf-8")
+    block = regex.search(r"BOT_NAMES = \{(.*?)\n\};", source, regex.S).group(1)
+    page = {level: regex.findall(r'"([^"]+)"', names) for level, names in regex.findall(r"(\w+): \[(.*?)\]", block)}
+    assert page == room_module.BOT_NAMES
+    assert set(page) == set(room_module.bots.LEVELS)
 
 
 

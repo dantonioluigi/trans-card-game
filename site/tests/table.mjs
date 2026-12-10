@@ -9,7 +9,7 @@
  */
 
 import {
-  BOT_PLAY_DELAY, TRICK_PAUSE,
+  BOT_NAMES, BOT_PLAY_DELAY, TRICK_PAUSE,
   Table, cleanName, handleClientMessage, localTable, newPlayerId, newRoomCode, newSecret, silentSessions,
 } from "../js/room.js";
 
@@ -221,7 +221,7 @@ function makeSession(table, name, playerId = null, secret = null) {
   host.send({ type: "start" });
 
   const before = table.game.players.map((p) => p.name);
-  check(before[1].startsWith("Bot"), "il secondo posto doveva essere di un bot");
+  check(before[1] === "Nonna Pina", `il bot facile doveva chiamarsi Nonna Pina: ${before[1]}`);
 
   const late = makeSession(table, "Anna");
   late.join();
@@ -592,7 +592,7 @@ function makeSession(table, name, playerId = null, secret = null) {
   const player = table.game.players[1];
   check(seat.isBot && seat.id !== annaId && !seat.secret, "in partita il posto di chi e' escluso non passa a un bot con id nuovo");
   check(player.id === seat.id && player.isBot && player.name === seat.name, "il motore non sa che al posto c'e' un bot");
-  check(/^Bot \d+$/.test(seat.name) && seat.name !== "Anna", `il nome di chi e' escluso resta sul tavolo: ${seat.name}`);
+  check(seat.name === "Il Ragioniere", `il nome di chi e' escluso resta sul tavolo: ${seat.name}`);
   check(table.game.log.some((l) => l.includes("gioca al posto di chi e' stato escluso")), "il diario non dice dell'esclusione");
   check(table.banned.has(annaId), "l'id di chi e' escluso non e' bloccato");
 
@@ -696,6 +696,30 @@ function makeSession(table, name, playerId = null, secret = null) {
   check(game.currentTrick.length === 1, "il posto rimasto senza giocatore non ha aperto la presa");
   check(waited >= TRICK_PAUSE, `dopo una presa chiusa da una persona il bot ha aperto dopo ${waited} ms`);
   table.leave(host.id);
+}
+
+{
+  // I bot si chiamano come i personaggi del circolo, secondo il livello: il primo
+  // libero della lista, anche se una persona ha gia' preso un nome.
+  const table = new Table(newRoomCode());
+  const host = makeSession(table, "Il Ragioniere");
+  host.join();
+  for (const level of ["normale", "normale", "facile", "esperto", "esperto"]) host.send({ type: "add_bot", level });
+  const names = table.seats.map((s) => s.name);
+  check(JSON.stringify(names) === JSON.stringify(
+    ["Il Ragioniere", "La Professoressa", "Il Conte", "Nonna Pina", "La Sfinge", "Il Maestro"]),
+  `nomi dei bot sbagliati: ${names.join(", ")}`);
+  check(new Set(names).size === names.length, "due posti con lo stesso nome");
+
+  // Finita la lista, il primo nome con un numero, come per le persone.
+  const full = new Table(newRoomCode());
+  const sfinge = makeSession(full, "La Sfinge");
+  sfinge.join();
+  for (let i = 0; i < 6; i++) sfinge.send({ type: "add_bot", level: "esperto" });
+  const last = full.seats.at(-1).name;
+  check(full.seats.length === 7 && last === "La Sfinge 2", `con la lista finita il bot si chiama ${last}`);
+  check(Object.values(BOT_NAMES).every((list) => list.every((n) => n === cleanName(n))),
+    "un nome della lista non sopravvive a cleanName");
 }
 
 if (failures.length) {

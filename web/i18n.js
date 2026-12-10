@@ -57,6 +57,7 @@
     "home.special_sub": [null, "Joker, Escape, Fool and the odd modifier"],
     "home.join": [null, "Join"],
     "home.p2p_note": [null, "No-server version: games go straight from browser to browser."],
+    "home.app_note": [null, "No account and no server: with friends you play phone to phone."],
     "home.looking": ["Cerco il tavolo {room}…", "Looking for table {room}…"],
     "home.opening": ["Apro il tavolo…", "Opening the table…"],
     "home.licenses": [null, "Licenses"],
@@ -451,7 +452,9 @@
     "tbl.total": ["Totale", "Total"],
     "tbl.points": ["Punti", "Points"],
     "end.title": [null, "Game over"],
-    "end.winner": ["Vince {name}", "{name} wins"],
+    "end.winner": ["Vince {name} con {points} punti", "{name} wins with {points} points"],
+    "end.winners": ["Vincono {names} con {points} punti", "{names} win with {points} points"],
+    "log.game_over": ["Partita finita. {winner}.", "Game over. {winner}."],
     "end.rematch": [null, "Play again"],
     "end.lobby": [null, "Back to the lobby"],
     "end.wait": ["Aspetta che l'host decida se rigiocare.", "Wait for the host to decide whether to play again."],
@@ -655,7 +658,7 @@
   /* Che forma ha il pezzo variabile: di default qualunque cosa, ma carte e
    * numeri sono solo carte e numeri, cosi' un nome non confonde un modello. */
   const SHAPES = {
-    card: "(?:10|[2-9JQKA])[HDCS]",
+    card: "(?:(?:10|[2-9JQKA])[HDCS]|\\*[JFM][1-4])",
     n: "-?\\d+", total: "-?\\d+", cards: "-?\\d+", value: "-?\\d+",
   };
   const TRANSLATED_PARTS = new Set(["title", "kind", "suit"]);
@@ -713,23 +716,36 @@
     return fill(text === null || text === undefined ? entry[1] : text, params, true);
   }
 
-  /* Le frasi dei motori. In italiano si lasciano come sono. */
+  /* Nel diario la carta si legge come sul tavolo: "9♣", "Jolly", non "9C" o "*J1".
+   * Il segno del seme col selettore di testo, se no qualche telefono lo fa emoji. */
+  const SUIT_SIGNS = { H: "♥\uFE0E", D: "♦\uFE0E", C: "♣\uFE0E", S: "♠\uFE0E" };
+  const SPECIAL_NAMES = { J: "card.jolly", F: "card.fuga", M: "card.matto" };
+
+  function cardText(code) {
+    if (code.startsWith("*")) return t(SPECIAL_NAMES[code.charAt(1)]);
+    return code.slice(0, -1) + SUIT_SIGNS[code.slice(-1)];
+  }
+
+  /* Le frasi dei motori: in inglese si traducono, in tutte e due le lingue le carte
+   * si scrivono per bene. Solo dentro le frasi note: un nome come "AS" resta com'e'. */
   function translate(text, depth) {
+    const en = current === "en";
     for (const item of COMPILED) {
       const match = item.re.exec(text);
       if (!match) continue;
       const parts = {};
       for (const name of item.names) {
         const value = match.groups[name];
-        parts[name] = depth < 2 && TRANSLATED_PARTS.has(name) ? translate(value, depth + 1) : value;
+        if (name === "card") parts[name] = cardText(value);
+        else parts[name] = en && depth < 2 && TRANSLATED_PARTS.has(name) ? translate(value, depth + 1) : value;
       }
-      return fill(item.en, parts, false);
+      return fill(en ? item.en : item.it, parts, false);
     }
     return text;
   }
 
   function engine(text) {
-    if (current === "it" || typeof text !== "string") return text;
+    if (typeof text !== "string") return text;
     return translate(text, 0);
   }
 

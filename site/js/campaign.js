@@ -128,7 +128,7 @@ export const CHAPTERS = [
     title: ["Il torneo", "The tournament"],
     story: [
       "Il torneo provinciale: mani al buio, senza briscola e A PERDERE, contro gente che conta le carte.",
-      "The provincial tournament: blind hands, no trumps and A PERDERE rounds, against people who count cards.",
+      "The provincial tournament: blind hands, no trumps and MISÈRE rounds, against people who count cards.",
     ],
   },
   {
@@ -313,7 +313,7 @@ export const MISSIONS = [
     title: ["Mani pulite", "Clean hands"],
     story: [
       "Tre round A PERDERE di fila contro gente che sa scaricare le prese. Restane fuori.",
-      "Three A PERDERE rounds in a row against people who know how to dump tricks. Stay out of it.",
+      "Three MISÈRE rounds in a row against people who know how to dump tricks. Stay out of it.",
     ],
     opponents: TOURNAMENT,
     schedule: repeat(3, [7, M]),
@@ -341,7 +341,7 @@ export const MISSIONS = [
     title: ["Cappotto", "Clean sweep"],
     story: [
       "Cinque round A PERDERE da tre carte. Chi prende tutte le prese ribalta il round: +35. Due maestri sono venuti a guardare, e dicono che è impossibile.",
-      "Five A PERDERE rounds of three cards. Whoever takes every trick turns the round around: +35. Two masters came to watch, and they say it can't be done.",
+      "Five MISÈRE rounds of three cards. Whoever takes every trick turns the round around: +35. Two masters came to watch, and they say it can't be done.",
     ],
     opponents: MASTERS.slice(0, 2),
     // Con sette carte il cappotto riesce una volta su cento: con tre, molto di piu'.
@@ -621,7 +621,7 @@ export const MISSIONS = [
     title: ["Il doppio gioco del Conte", "The Count's double game"],
     story: [
       "Il Conte alterna: una mano da centrare, una A PERDERE e un'altra da centrare. Le carte sono sempre quelle: impara il suo gioco.",
-      "The Count switches: a hand to make, an A PERDERE hand and another to make. The cards are always the same: learn his game.",
+      "The Count switches: a hand to make, a MISÈRE hand and another to make. The cards are always the same: learn his game.",
     ],
     opponents: [["Il Conte", "esperto"], ["La Sfinge", "esperto"]],
     schedule: [[5, N], [5, M], [5, N]],

@@ -54,6 +54,14 @@ def test_privacy_nel_sito_e_nell_app():
     assert not (app / "privacy.html").exists()  # l'informativa sta online, non nell'app
 
 
+def test_la_nota_della_home_parla_di_browser_solo_nel_sito():
+    web = (build() / "index.html").read_text(encoding="utf-8")
+    assert 'data-i18n="home.p2p_note"' in web and "home.app_note" not in web
+    app = (build("--app") / "index.html").read_text(encoding="utf-8")
+    assert 'data-i18n="home.app_note"' in app and "home.p2p_note" not in app
+    assert "browser" not in app.split('id="screenHome"')[1].split("</section>")[0]
+
+
 def test_il_blocco_orizzontale_non_restringe_i_dispositivi():
     # "sensorLandscape" fa dedurre a Play il requisito screen.landscape: senza la
     # dichiarazione esplicita "required=false" la scheda perde dispositivi.

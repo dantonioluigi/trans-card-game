@@ -1103,13 +1103,29 @@
     });
   }
 
+  /** Chi ha vinto, dalla classifica: "Vince Anna con 113 punti", pareggi compresi. */
+  function winnerText(g) {
+    const standings = Array.isArray(g.standings) ? g.standings : [];
+    if (!standings.length) return "";
+    const best = Math.max(...standings.map((s) => Number(s.score) || 0));
+    const names = standings.filter((s) => (Number(s.score) || 0) === best).map((s) => String(s.name));
+    if (names.length === 1) return t("end.winner", { name: names[0], points: num(best) });
+    const list = new Intl.ListFormat(I18N.lang(), { type: "conjunction" }).format(names);
+    return t("end.winners", { names: list, points: num(best) });
+  }
+
+  // La riga che il motore scrive a fine partita ("Vince Anna (113 punti)"): nel
+  // diario la si riscrive dalla classifica, come nella schermata finale.
+  const GAME_OVER_LINE = /^Partita finita\. Vince .*\.$/s;
+
   function renderLog(g, chat) {
     const box = $("log");
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     box.innerHTML = "";
+    const over = g.phase === "game_over" ? winnerText(g) : "";
     g.log.forEach((line) => {
       const div = document.createElement("div");
-      div.textContent = tr(line);
+      div.textContent = over && GAME_OVER_LINE.test(line) ? t("log.game_over", { winner: over }) : tr(line);
       box.appendChild(div);
     });
     const you = app.state ? app.state.you : null;
@@ -1215,7 +1231,7 @@
     $("campResultOverlay").hidden = !(app.run && app.run.result);
 
     if (over) {
-      $("endWinner").textContent = t("end.winner", { name: g.winner });
+      $("endWinner").textContent = winnerText(g);
       const rows = g.standings.map((s) => ({ name: s.name, total: s.score }));
       fillResultTable($("endTable"), rows, false, true);
 

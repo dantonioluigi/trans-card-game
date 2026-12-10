@@ -88,6 +88,16 @@ export function cleanName(raw) {
   return String(raw ?? "").normalize("NFKC").replace(INVISIBLE, "").replace(/\s+/g, " ").trim().slice(0, 16);
 }
 
+/**
+ * I bot hanno i nomi dei personaggi del circolo, quelli della campagna, secondo il
+ * livello: il primo libero della lista. Le stesse liste stanno in server/room.py.
+ */
+export const BOT_NAMES = {
+  facile: ["Nonna Pina", "Zio Tonino", "Zia Rosetta", "Il Postino", "La Fioraia", "Il Barbiere"],
+  normale: ["Il Ragioniere", "La Professoressa", "Il Conte", "Carmela", "Gino", "Il Farmacista"],
+  esperto: ["La Sfinge", "Il Maestro", "Donna Clelia", "Il Notaio", "La Contessa", "Il Generale"],
+};
+
 export class Table {
   constructor(code) {
     this.code = code;
@@ -141,6 +151,12 @@ export class Table {
       if (!taken.has(`${name} ${i}`)) return `${name} ${i}`;
     }
     return `${name} ${Math.random().toString(36).slice(2, 5)}`;
+  }
+
+  _botName(level, excludeId = null) {
+    const taken = new Set(this.seats.filter((s) => s.id !== excludeId).map((s) => s.name));
+    const names = BOT_NAMES[level] || BOT_NAMES.normale;
+    return names.find((name) => !taken.has(name)) || this._uniqueName(names[0], excludeId);
   }
 
   _promoteHost() {
@@ -248,10 +264,9 @@ export class Table {
     if (this.started) throw new TableError("partita gia' iniziata");
     if (this.seats.length >= MAX_PLAYERS) throw new TableError(`tavolo pieno (max ${MAX_PLAYERS} giocatori)`);
     if (!bots.LEVELS.includes(level)) throw new TableError(`livello sconosciuto: ${level}`);
-    const n = this.seats.filter((s) => s.isBot).length + 1;
     this.seats.push({
       id: newPlayerId(),
-      name: this._uniqueName(`Bot ${n}`),
+      name: this._botName(level),
       isBot: true,
       botLevel: level,
       connected: false,
@@ -290,7 +305,6 @@ export class Table {
       this.seats = this.seats.filter((s) => s.id !== oldId);
     } else {
       const player = this.game.players[this.game.indexOf(oldId)];
-      const n = this.seats.filter((s) => s.isBot).length + 1;
       seat.id = newPlayerId();
       seat.secret = null;
       seat.isBot = true;
@@ -298,7 +312,7 @@ export class Table {
       seat.connected = false;
       seat.sink = null;
       seat.look = {};
-      seat.name = this._uniqueName(`Bot ${n}`, seat.id);
+      seat.name = this._botName(seat.botLevel, seat.id);
       player.id = seat.id;
       player.isBot = true;
       player.botLevel = seat.botLevel;

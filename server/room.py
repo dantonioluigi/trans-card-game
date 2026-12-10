@@ -25,6 +25,14 @@ AUTO_ADVANCE_AFTER = 12.0
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # niente I/O/0/1
 
+#: I bot hanno i nomi dei personaggi del circolo, quelli della campagna, secondo il
+#: livello: il primo libero della lista. Le stesse liste stanno in site/js/room.js.
+BOT_NAMES = {
+    "facile": ["Nonna Pina", "Zio Tonino", "Zia Rosetta", "Il Postino", "La Fioraia", "Il Barbiere"],
+    "normale": ["Il Ragioniere", "La Professoressa", "Il Conte", "Carmela", "Gino", "Il Farmacista"],
+    "esperto": ["La Sfinge", "Il Maestro", "Donna Clelia", "Il Notaio", "La Contessa", "Il Generale"],
+}
+
 
 #: Tavoli aperti contemporaneamente. Servono a non finire in memoria se qualcuno
 #: ne apre a raffica: i tavoli vivono nel processo e non c'e' nient'altro.
@@ -203,6 +211,13 @@ class Room:
                 return candidate
         return f"{wanted} {uuid.uuid4().hex[:3]}"
 
+    def _bot_name(self, level: str, exclude_id: str | None = None) -> str:
+        taken = {s.name for s in self.seats if s.id != exclude_id}
+        names = BOT_NAMES.get(level, BOT_NAMES["normale"])
+        return next((name for name in names if name not in taken), None) or self._unique_name(
+            names[0], exclude_id=exclude_id
+        )
+
     def _promote_host(self) -> None:
         if self.host_id and (seat := self.seat_by_id(self.host_id)) and seat.connected:
             return
@@ -308,10 +323,7 @@ class Room:
             raise RoomError(f"tavolo pieno (max {MAX_PLAYERS} giocatori)")
         if level not in bots.LEVELS:
             raise RoomError(f"livello sconosciuto: {level}")
-        n = sum(1 for s in self.seats if s.is_bot) + 1
-        self.seats.append(
-            Seat(id=new_player_id(), name=self._unique_name(f"Bot {n}"), is_bot=True, bot_level=level)
-        )
+        self.seats.append(Seat(id=new_player_id(), name=self._bot_name(level), is_bot=True, bot_level=level))
 
     def remove_seat(self, requester: str, target_id: str) -> object | None:
         """Toglie un bot (in lobby) o esclude una persona.
@@ -345,7 +357,6 @@ class Room:
             self.seats = [s for s in self.seats if s.id != old_id]
         else:
             player = self.game.players[self.game.index_of(old_id)]
-            n = sum(1 for s in self.seats if s.is_bot) + 1
             seat.id = new_player_id()
             seat.secret = None
             seat.is_bot = True
@@ -353,7 +364,7 @@ class Room:
             seat.connected = False
             seat.socket = None
             seat.look = {}
-            seat.name = self._unique_name(f"Bot {n}", exclude_id=seat.id)
+            seat.name = self._bot_name(seat.bot_level, exclude_id=seat.id)
             player.id = seat.id
             player.is_bot = True
             player.bot_level = seat.bot_level

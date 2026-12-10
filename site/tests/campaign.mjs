@@ -665,6 +665,24 @@ for (const mission of MISSIONS) {
   link.close();
 }
 
+{
+  // I testi inglesi chiamano i round coi loro nomi inglesi (MISÈRE, NO TRUMP, BLIND):
+  // si guardano tutte le coppie [italiano, inglese] di capitoli e missioni.
+  const ITALIAN = /A PERDERE|NO BRISCOLA|\bBUIO\b|\bbriscola\b|\bpunti\b/;
+  const english = [];
+  const walk = (value) => {
+    if (Array.isArray(value)) {
+      if (value.length === 2 && value.every((v) => typeof v === "string")) english.push(value[1]);
+      else value.forEach(walk);
+    } else if (value && typeof value === "object") Object.values(value).forEach(walk);
+  };
+  walk(CHAPTERS);
+  walk(MISSIONS);
+  check(english.length > 100, `troppo pochi testi inglesi trovati: ${english.length}`);
+  const wrong = english.filter((text) => ITALIAN.test(text));
+  check(!wrong.length, `testi inglesi con parole italiane dei round: ${wrong.join(" | ")}`);
+}
+
 if (failures.length) {
   console.error(`\n✗ ${failures.length} problemi su ${checks} controlli:\n`);
   for (const f of failures) console.error("  - " + f);

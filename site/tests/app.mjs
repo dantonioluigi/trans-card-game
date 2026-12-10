@@ -470,6 +470,49 @@ check(keyboardPlayed, "all'umano non e' mai toccato giocare una carta");
 check(await until(() => prop("endOverlay", "hidden") === false), "a fine partita il pannello finale non si vede");
 check(prop("btnNewGame", "disabled") === false, "chi ha creato il tavolo non puo' tornare alla lobby");
 
+{
+  // Chi ha vinto si legge per bene, nella schermata e nel diario, anche in inglese:
+  // "Vince Anna con 113 punti", non "Vince Anna (113 punti)". Le carte del diario
+  // come sul tavolo: "9♣", non "9C".
+  const diary = () => {
+    created.length = 0;
+    table.broadcast();
+    return created.map((s) => s.textContent).filter((text) => typeof text === "string");
+  };
+  const [first, second] = table.game.standings();
+  const best = first.score;
+  let lines = diary();
+  check(prop("endWinner", "textContent") === `Vince ${first.name} con ${best} punti`,
+    `vincitore scritto male: ${prop("endWinner", "textContent")}`);
+  check(lines.includes(`Partita finita. Vince ${first.name} con ${best} punti.`),
+    `nel diario manca la riga del vincitore: ${lines.filter((l) => l.startsWith("Partita finita")).join(" | ")}`);
+  check(lines.some((l) => / gioca (10|[2-9JQKA])[♥♦♣♠]\uFE0E\.$/.test(l)), "nel diario non c'e' nessuna carta col seme");
+  check(!lines.some((l) => / gioca (10|[2-9JQKA])[HDCS]\.$/.test(l)), "nel diario ci sono ancora i codici delle carte");
+
+  I18N.toggle();
+  lines = diary();
+  check(prop("endWinner", "textContent") === `${first.name} wins with ${best} points`,
+    `vincitore in inglese: ${prop("endWinner", "textContent")}`);
+  check(lines.includes(`Game over. ${first.name} wins with ${best} points.`), "nel diario inglese manca la riga del vincitore");
+  check(!lines.some((l) => l.includes("punti")), "nel diario inglese c'e' ancora «punti»");
+
+  // Un pareggio: due nomi e il verbo al plurale, in tutte e due le lingue.
+  const tied = table.game.players.find((p) => p.name === second.name);
+  const before = tied.score;
+  tied.score = best;
+  lines = diary();
+  const pair = [first.name, second.name].sort((a, b) => table.game.standings().findIndex((p) => p.name === a)
+    - table.game.standings().findIndex((p) => p.name === b));
+  check(prop("endWinner", "textContent") === `${pair[0]} and ${pair[1]} win with ${best} points`,
+    `pareggio in inglese: ${prop("endWinner", "textContent")}`);
+  I18N.toggle();
+  diary();
+  check(prop("endWinner", "textContent") === `Vincono ${pair[0]} e ${pair[1]} con ${best} punti`,
+    `pareggio in italiano: ${prop("endWinner", "textContent")}`);
+  tied.score = before;
+  table.broadcast();
+}
+
 // "Torna alla lobby": il pannello finale deve sparire e la lobby deve restare libera.
 click("btnLastTrick"); // anche il riquadro dell'ultima presa, se e' aperto
 click("btnNewGame");

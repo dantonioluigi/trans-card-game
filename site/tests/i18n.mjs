@@ -188,10 +188,18 @@ for (const mode of Object.keys(engineJs.MODE_LABELS)) {
   add(state.game.round.kind_label, "round.kind_label");
 }
 
+// In italiano la frase resta quella del motore, tranne le carte, che si scrivono
+// come sul tavolo: "10♣", "Jolly".
+const SIGNS = { H: "♥\uFE0E", D: "♦\uFE0E", C: "♣\uFE0E", S: "♠\uFE0E" };
+const SPECIALS = { J: "Jolly", F: "Fuga", M: "Matto" };
+const withCards = (text) => text
+  .replace(/\b(10|[2-9JQKA])([HDCS])\b/g, (_m, rank, suit) => rank + SIGNS[suit])
+  .replace(/\*([JFM])[1-4]/g, (_m, kind) => SPECIALS[kind]);
+
 const used = new Set();
 for (const [text, src] of samples) {
   I18N.setLang("it", true);
-  check(I18N.engine(text) === text, `in italiano la frase cambia: ${text}`);
+  check(I18N.engine(text) === withCards(text), `in italiano la frase cambia: ${text} -> ${I18N.engine(text)}`);
   I18N.setLang("en", true);
   const out = I18N.engine(text);
   check(out !== text, `senza traduzione (${src}): ${JSON.stringify(text)}`);
@@ -208,7 +216,11 @@ I18N._engine.forEach(([it], idx) => {
 // Traduzioni a campione, per vedere che i pezzi vadano al posto giusto.
 I18N.setLang("en", true);
 const eq = (input, expected) => check(I18N.engine(input) === expected, `${input} -> ${I18N.engine(input)} (atteso: ${expected})`);
-eq("Anna gioca 10S.", "Anna plays 10S.");
+eq("Anna gioca 10S.", "Anna plays 10♠\uFE0E.");
+eq("La Sfinge gioca *J2.", "La Sfinge plays Joker.");
+eq("La Sfinge gioca *F1.", "La Sfinge plays Escape.");
+eq("La Sfinge gioca *M3.", "La Sfinge plays Fool.");
+eq("non hai QD in mano", "you don't have Q♦\uFE0E in your hand");
 eq("Anna esce: al suo posto gioca un bot.", "Anna left: a bot plays in their place.");
 eq("Round 3/10 — NO BRISCOLA · 7 carte", "Round 3/10 — NO TRUMP · 7 cards");
 eq("Round 1/10 — 7 carte", "Round 1/10 — 7 cards");
@@ -216,7 +228,14 @@ eq("devi rispondere a picche", "you must follow spades");
 eq("Partita veloce (10 round)", "Fast game (10 rounds)");
 eq("A PERDERE · 7 carte", "MISÈRE · 7 cards");
 // Il nome di un giocatore non puo' far scambiare una frase per un'altra.
-eq("Un tipo gioca un bot dichiara 5 gioca 7H.", "Un tipo gioca un bot dichiara 5 plays 7H.");
+eq("Un tipo gioca un bot dichiara 5 gioca 7H.", "Un tipo gioca un bot dichiara 5 plays 7♥\uFE0E.");
+eq("frase mai vista", "frase mai vista");
+// In italiano cambiano solo le carte, e solo al loro posto nella frase: un nome
+// che sembra una carta resta com'e'.
+I18N.setLang("it", true);
+eq("AS gioca 9C.", "AS gioca 9♣\uFE0E.");
+eq("Il Conte gioca *M1.", "Il Conte gioca Matto.");
+eq("Presa a 10H.", "Presa a 10H.");
 eq("frase mai vista", "frase mai vista");
 check(I18N.engine(42) === 42 && I18N.engine(null) === null, "engine deve lasciare stare cio' che non e' testo");
 

@@ -99,6 +99,10 @@ TAGLINE = (
 HOME_NOTE = """    <p class="tagline small" data-i18n="home.p2p_note">Versione senza server: le partite passano da browser a browser.</p>
 """
 
+#: Nell'app di browser non ce ne sono: la stessa nota, detta per il telefono.
+APP_HOME_NOTE = """    <p class="tagline small" data-i18n="home.app_note">Senza account e senza server: con gli amici si gioca da telefono a telefono.</p>
+"""
+
 LOBBY_NOTE = """      <p class="hint warn" id="p2pHostNote" data-i18n="lobby.host_note" hidden>Il tavolo vive in questa scheda:
       se la chiudi, la partita finisce per tutti.</p>
 """
@@ -288,7 +292,7 @@ def transform_index(html: str, version: str) -> str:
 
     swap(
         TAGLINE,
-        TAGLINE + HOME_NOTE + home_links(),
+        TAGLINE + (APP_HOME_NOTE if APP else HOME_NOTE) + home_links(),
     )
 
     swap(
