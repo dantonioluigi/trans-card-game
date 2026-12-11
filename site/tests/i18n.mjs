@@ -55,6 +55,17 @@ for (const [key, entry] of Object.entries(S)) {
   }
 }
 
+// In italiano un nome non va subito dopo "di", "a", "da", "in" o "su": con i nomi che
+// hanno l'articolo si leggerebbe "Presa a Il Ragioniere", "di La Sfinge".
+const NAME_AFTER_PREP = /(?:^|[\s(])(?:di|a|da|in|su) (?:<b>)?\{(?:name|names|was|winner)\}/i;
+for (const [key, [it]] of Object.entries(S)) {
+  if (typeof it === "string") check(!NAME_AFTER_PREP.test(it), `${key}: un nome dopo una preposizione: ${it}`);
+}
+I18N._engine.forEach(([it, en, show]) => {
+  check(!NAME_AFTER_PREP.test(show || it), `nome dopo una preposizione, serve il testo italiano: ${it}`);
+  if (show) check(placeholders(show) === placeholders(it), `${it}: il testo italiano ha parametri diversi`);
+});
+
 /* --------------------------------------------------- le regole, in due lingue */
 
 // In inglese le regole sostituiscono quelle italiane di index.html: stessi tag con le
@@ -198,14 +209,17 @@ const withCards = (text) => text
 
 const used = new Set();
 for (const [text, src] of samples) {
+  const idx = I18N._which(text);
+  if (idx >= 0) used.add(idx);
   I18N.setLang("it", true);
-  check(I18N.engine(text) === withCards(text), `in italiano la frase cambia: ${text} -> ${I18N.engine(text)}`);
+  // Le frasi che in italiano si dicono in un altro modo si controllano piu' giu'.
+  if (idx < 0 || !I18N._engine[idx][2]) {
+    check(I18N.engine(text) === withCards(text), `in italiano la frase cambia: ${text} -> ${I18N.engine(text)}`);
+  }
   I18N.setLang("en", true);
   const out = I18N.engine(text);
   check(out !== text, `senza traduzione (${src}): ${JSON.stringify(text)}`);
   check(!/\{\w+\}/.test(out), `parametro non riempito: ${out}`);
-  const idx = I18N._which(text);
-  if (idx >= 0) used.add(idx);
 }
 
 // Un modello che nessuna frase del codice usa piu' e' un modello morto.
@@ -235,7 +249,11 @@ eq("frase mai vista", "frase mai vista");
 I18N.setLang("it", true);
 eq("AS gioca 9C.", "AS gioca 9♣\uFE0E.");
 eq("Il Conte gioca *M1.", "Il Conte gioca Matto.");
-eq("Presa a 10H.", "Presa a 10H.");
+eq("Presa a 10H.", "Prende 10H.");
+// I nomi con l'articolo: la frase del motore resta, in italiano si legge cosi'.
+eq("Presa a Il Ragioniere.", "Prende Il Ragioniere.");
+eq("Marco prende il posto di La Sfinge.", "Marco sostituisce La Sfinge.");
+check(I18N.th("hand.waiting", { name: "La Sfinge" }) === "<b>La Sfinge</b> sta dichiarando.", "hand.waiting in italiano");
 eq("frase mai vista", "frase mai vista");
 check(I18N.engine(42) === 42 && I18N.engine(null) === null, "engine deve lasciare stare cio' che non e' testo");
 

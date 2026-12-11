@@ -89,8 +89,8 @@
     ],
     "report.subject": ["Segnalazione da Dichiaro, tavolo {room}", "Report from Dichiaro, table {room}"],
     "report.body": [
-      "Giocatore segnalato: {name}\nTavolo: {room}\nQuando: {when}\n\nCosa è successo (scrivilo qui):\n\n\nUltimi messaggi di {name}:\n{said}\n",
-      "Reported player: {name}\nTable: {room}\nWhen: {when}\n\nWhat happened (write it here):\n\n\nLatest messages from {name}:\n{said}\n",
+      "Giocatore segnalato: {name}\nTavolo: {room}\nQuando: {when}\n\nCosa è successo (scrivilo qui):\n\n\nUltimi messaggi in chat:\n{said}\n",
+      "Reported player: {name}\nTable: {room}\nWhen: {when}\n\nWhat happened (write it here):\n\n\nLatest chat messages:\n{said}\n",
     ],
     "report.nothing": ["(nessun messaggio in chat)", "(no chat messages)"],
 
@@ -361,7 +361,7 @@
     "hand.blind": ["<b>BUIO</b> — dichiara senza guardare le carte.", "<b>BLIND</b> — declare without looking at your cards."],
     "hand.game_over": ["Partita finita.", "Game over."],
     "hand.round_over": ["Round concluso.", "Round over."],
-    "hand.waiting": ["In attesa della dichiarazione di <b>{name}</b>.", "Waiting for <b>{name}</b> to declare."],
+    "hand.waiting": ["<b>{name}</b> sta dichiarando.", "Waiting for <b>{name}</b> to declare."],
     "hand.cards_trump": ["Queste sono le tue carte. Briscola {suitHtml}.", "These are your cards. Trump {suitHtml}."],
     "hand.cards_no_trump": [
       "Queste sono le tue carte. <b>Nessuna briscola</b> in questo round.",
@@ -542,13 +542,13 @@
     ["A PERDERE: nessuna dichiarazione, ogni presa vale -5.", "MISÈRE: no declarations, every trick is worth -5."],
     ["{name} esce: al suo posto gioca un bot.", "{name} left: a bot plays in their place."],
     ["{name} rientra al tavolo.", "{name} is back at the table."],
-    ["{name} prende il posto di {was}.", "{name} takes over {was}'s seat."],
+    ["{name} prende il posto di {was}.", "{name} takes over {was}'s seat.", "{name} sostituisce {was}."],
     ["{name} dichiara {value}.", "{name} declares {value}."],
     ["{name} ha dichiarato.", "{name} has declared."],
     ["Dichiarazioni chiuse: {total} prese dichiarate su {cards}.", "Declarations closed: {total} tricks declared out of {cards}."],
     ["Dichiarazioni chiuse: restano coperte fino a fine round.", "Declarations closed: they stay hidden until the end of the round."],
     ["{name} gioca {card}.", "{name} plays {card}."],
-    ["Presa a {name}.", "Trick to {name}."],
+    ["Presa a {name}.", "Trick to {name}.", "Prende {name}."],
     ["Fine round {n}: {summary}.", "End of round {n}: {summary}."],
     ["Partita finita. Vince {names}.", "Game over. {names} wins."],
 
@@ -665,13 +665,15 @@
 
   const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  const COMPILED = E.map(([it, en]) => {
+  /* Il terzo testo, se c'e', e' come la frase si legge in italiano: con i nomi che
+   * hanno l'articolo, "Presa a Il Ragioniere" non si dice. Il motore non cambia. */
+  const COMPILED = E.map(([it, en, show]) => {
     const names = [];
     const source = escapeRegex(it).replace(/\\\{(\w+)\\\}/g, (_m, name) => {
       names.push(name);
       return `(?<${name}>${SHAPES[name] || ".+?"})`;
     });
-    return { it, en, names, re: new RegExp("^" + source + "$", "s") };
+    return { it, en, show: show || it, names, re: new RegExp("^" + source + "$", "s") };
   });
 
   /* ------------------------------------------------------------------- stato */
@@ -739,7 +741,7 @@
         if (name === "card") parts[name] = cardText(value);
         else parts[name] = en && depth < 2 && TRANSLATED_PARTS.has(name) ? translate(value, depth + 1) : value;
       }
-      return fill(en ? item.en : item.it, parts, false);
+      return fill(en ? item.en : item.show, parts, false);
     }
     return text;
   }
