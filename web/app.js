@@ -6,6 +6,7 @@
   // lasciano colorare di rosso.
   const SUITS = { H: "♥\uFE0E", D: "♦\uFE0E", C: "♣\uFE0E", S: "♠\uFE0E" };
   const RED = new Set(["H", "D"]);
+  const COURT = new Set(["J", "Q", "K"]);
   const TRICK_HOLD_MS = 1700;   // quanto resta visibile la presa appena chiusa
   const COLLECT_MS = 420;       // l'ultimo tratto: la presa vola da chi l'ha vinta
   const DEAL_MS = 1100;         // la distribuzione di una mano, ultima carta compresa
@@ -179,18 +180,27 @@
     const { rank, suit } = parseCode(code);
     const task = isTaskCard(code);
     const el = document.createElement("div");
-    el.className = "card " + (RED.has(suit) ? "red " : "") + (task ? "task " : "") + classes;
+    const court = COURT.has(rank);
+    el.className = "card " + (RED.has(suit) ? "red " : "") + (court ? "court " : "") + (task ? "task " : "") + classes;
     el.dataset.card = code;
     el.dataset.suit = suit; // per lo stile "quattro colori"
     el.setAttribute("role", "img");
     el.setAttribute("aria-label", task ? t("card.task", { name: cardName(rank, suit) }) : cardName(rank, suit));
     const symbol = SUITS[suit] || "?";
     el.innerHTML =
+      (court ? figureSvg(rank, suit) : "") +
       `<span class="corner"><span>${rank}</span><span>${symbol}</span></span>` +
       `<span class="pip-big">${symbol}</span>` +
       `<span class="corner br"><span>${rank}</span><span>${symbol}</span></span>` +
       (task ? '<span class="disc task-mark" aria-hidden="true">★</span>' : "");
     return el;
+  }
+
+  /* Re, regina e fante disegnati (i simboli fig-* in index.html): li mostra lo
+   * stile "Carte con le figure", con gli altri stili restano nascosti. */
+  function figureSvg(rank, suit) {
+    return '<svg class="figure" viewBox="0 0 100 145" aria-hidden="true" focusable="false">' +
+      `<use href="#fig-${rank}"/><use href="#fig-medal-${suit}"/></svg>`;
   }
 
   /** Nella campagna, le carte del compito della missione: si vedono in mano e sul tavolo. */
@@ -1578,7 +1588,7 @@
   const LOOK_NAMES = {
     title: { circolo: "title.circolo", campione: "title.campione", maestro: "title.maestro", leggenda: "title.leggenda" },
     felt: { notte: "felt.notte", bordeaux: "felt.bordeaux", oro: "felt.oro" },
-    cards: { quattro: "cards.quattro", antiche: "cards.antiche", oro: "cards.oro" },
+    cards: { quattro: "cards.quattro", antiche: "cards.antiche", figure: "cards.figure", oro: "cards.oro" },
   };
 
   function lookName(kind, value) {
@@ -2103,8 +2113,10 @@
     const value = escapeHtml(item.value);
     if (item.kind === "felt") return `<span class="won-art won-felt" data-felt="${value}"><span></span></span>`;
     if (item.kind === "cards") {
+      // Col mazzo delle figure il re e' quello disegnato.
+      const king = item.value === "figure" ? figureSvg("K", "C") : "";
       return `<span class="won-art won-cards" data-style="${value}">` +
-        '<span class="won-card" data-suit="C">K<i>♣\uFE0E</i></span><span class="won-card red" data-suit="H">A<i>♥\uFE0E</i></span></span>';
+        `<span class="won-card" data-suit="C">${king}K<i>♣\uFE0E</i></span><span class="won-card red" data-suit="H">A<i>♥\uFE0E</i></span></span>`;
     }
     return `<span class="won-art won-title">${escapeHtml(lookName(item.kind, item.value))}</span>`;
   }

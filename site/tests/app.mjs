@@ -579,7 +579,7 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   created.length = 0;
   click("btnStyle");
   check(prop("styleOverlay", "hidden") === false, "«Personalizza» non si apre");
-  check(!created.some((s) => s.textContent === "Tavolo bordeaux"), "in Personalizza c'e' un premio non ancora sbloccato");
+  check(!created.some((s) => ["Tavolo bordeaux", "Carte con le figure"].includes(s.textContent)), "in Personalizza c'e' un premio non ancora sbloccato");
   check(pick("Tavolo blu notte") && pick("Carte a quattro colori") && pick("Giocatore di circolo"), "in Personalizza mancano i premi sbloccati");
   const look = JSON.parse(localStore.get("trans.look") || "{}");
   check(look.felt === "notte" && look.cards === "quattro" && look.title === "circolo", `premi scelti non salvati: ${JSON.stringify(look)}`);
@@ -745,6 +745,13 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
   check(marked.length >= 2 && marked.every((s) => s.className.split(" ").includes("task") && String(s.innerHTML).includes("task-mark")),
         "le carte del compito in mano non hanno il sigillo");
   check(marked.some((s) => s["attr:aria-label"] === "Asso di picche, carta del compito"), "il lettore di schermo non dice che e' la carta del compito");
+  // Re, donne e fanti portano la figura (si vede solo col mazzo delle figure); le altre carte no.
+  const queen = marked.find((s) => s.dataset.card === "QS");
+  const ace = marked.find((s) => s.dataset.card === "AS");
+  check(queen && queen.className.split(" ").includes("court") && String(queen.innerHTML).includes('href="#fig-Q"')
+        && String(queen.innerHTML).includes('href="#fig-medal-S"'), `la donna di picche non ha la figura: ${queen && queen.innerHTML}`);
+  check(ace && !ace.className.split(" ").includes("court") && !String(ace.innerHTML).includes("figure"),
+        "l'asso ha la figura come le carte di corte");
   const others = created.filter((s) => s.dataset && /^[2-9JQKA1]/.test(s.dataset.card || "") && !["AS", "QS"].includes(s.dataset.card));
   check(others.length > 0 && others.every((s) => !s.className.split(" ").includes("task")), "il sigillo finisce anche su carte che non sono del compito");
   click("btnLeave");
@@ -762,6 +769,35 @@ check(prop("endOverlay", "hidden") === true, "il pannello della fine partita e' 
         `dopo il gran finale: prossima nascosta ${prop("btnCampNext", "hidden")}, riprova ${prop("btnCampRetry", "className")}`);
   click("btnCampBack");
   check(prop("screenCampaign", "hidden") === false, "dopo il gran finale «Campagna» non torna alla campagna");
+
+  // La sessantesima stella sblocca le figure: all'esito il re disegnato, poi il mazzo in Personalizza.
+  const before60 = ["trans.campaign", "trans.look"].map((k) => [k, localStore.get(k)]);
+  const fiftyNine = campaignModule.completeProgress();
+  let off = campaignModule.STAR_TOTAL - 59;
+  for (const m of campaignModule.MISSIONS) for (let i = 0; i < 2; i++) if (off > 0) { fiftyNine.missions[m.id].stars[i] = false; off--; }
+  localStore.set("trans.campaign", JSON.stringify(fiftyNine));
+  check(stars() === 59, `stelle prima della sessantesima: ${stars()}`);
+  created.length = 0;
+  renderCampaignAgain();
+  const first = campaignModule.MISSIONS[0];
+  created.filter((s) => typeof s.className === "string" && s.className.startsWith("camp-mission")).find((c) => String(c.innerHTML).includes(first.title[0])).onclick();
+  click("btnMissionStart");
+  check(await until(() => prop("screenGame", "hidden") === false), "la missione della sessantesima stella non parte");
+  campaignHandlers.onMessage({ type: "campaign_result", mission: first.id, goal: true, stars: [true, false], score: 40, margin: 5, won: true });
+  check(stars() === 60 && prop("campResultUnlocked", "textContent") === "Carte con le figure",
+        `con 60 stelle: ${stars()} / ${prop("campResultUnlocked", "textContent")}`);
+  check(String(prop("campResultArt", "innerHTML")).includes('data-style="figure"') && String(prop("campResultArt", "innerHTML")).includes('href="#fig-K"'),
+        `il premio delle figure non mostra il re disegnato: ${prop("campResultArt", "innerHTML")}`);
+  click("btnCampBack");
+  created.length = 0;
+  click("btnStyle");
+  const figureButton = created.filter((s) => s.textContent === "Carte con le figure").pop();
+  check(!!figureButton, "con 60 stelle in Personalizza manca il mazzo con le figure");
+  if (figureButton) figureButton.onclick();
+  check(rootStore.dataset.cards === "figure" && JSON.parse(localStore.get("trans.look") || "{}").cards === "figure",
+        `il mazzo con le figure non si applica: ${rootStore.dataset.cards} / ${localStore.get("trans.look")}`);
+  click("btnCloseStyle");
+  for (const [k, v] of before60) v === undefined ? localStore.delete(k) : localStore.set(k, v);
 
   // Dalla missione alla lobby contro i bot, senza riaprire l'app: in alto niente obiettivo.
   click("btnCampHome");

@@ -1365,7 +1365,7 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 }
 .won-cards { display: flex; }
 .won-card {
-  width: 64px; height: 92px; padding: 5px 7px; border-radius: 7px;
+  width: 64px; height: 92px; padding: 5px 7px; border-radius: 7px; text-align: left; /* l'indice nell'angolo, come nelle carte */
   font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; line-height: 1; color: var(--card-black);
   background: linear-gradient(160deg, var(--ivory), var(--card-face)); border: 1px solid rgba(0, 0, 0, .2);
   box-shadow: var(--shadow-2);
@@ -1378,6 +1378,9 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 .won-cards[data-style="antiche"] .won-card.red { color: #8f2a1d; }
 .won-cards[data-style="quattro"] .won-card[data-suit="C"] { color: #17803d; }
 .won-cards[data-style="oro"] .won-card { background: var(--foil); color: #3a2804; }
+/* Il premio delle figure: il re disegnato al posto del seme. */
+.won-card .figure { position: absolute; inset: 0; width: 100%; height: 100%; }
+.won-cards[data-style="figure"] .won-card:first-child i { display: none; }
 .won-title {
   padding: .5rem 1.4rem; border-radius: 4px; box-shadow: var(--shadow-2);
   font-family: var(--font-display); font-size: var(--fs-section); font-weight: 700; color: var(--on-gold); background: var(--foil);
@@ -1445,6 +1448,15 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
   background: linear-gradient(160deg, #f8eed6, #e6d3a8); color: #2a2016; font-family: Georgia, "Times New Roman", serif;
 }
 #styleCards .ghost[data-value="oro"]::before { background: var(--foil); color: #3a2804; }
+/* Le figure: un re, la sua veste e la cintura d'oro. */
+#styleCards .ghost[data-value="figure"]::before,
+.camp-rewards li[data-kind="cards"][data-value="figure"]::before {
+  background:
+    linear-gradient(0deg, transparent 0 46%, #d6a33a 46% 54%, transparent 54%),
+    linear-gradient(90deg, transparent 0 22%, #27467e 22% 78%, transparent 78%) center / 100% 70% no-repeat,
+    linear-gradient(160deg, var(--ivory), var(--card-face));
+}
+#styleCards .ghost[data-value="figure"]::before { content: "K"; }
 
 /* ===================================================== sfida del giorno --
    In home il foglietto del calendario; nella schermata il biglietto del giorno
@@ -1634,7 +1646,12 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 }
 
 /* Il titolo sotto il nome sul tavolo; maestri e leggende col nome dorato. */
-.player-seat .seat-title { font-size: var(--fs-label); color: var(--gold); letter-spacing: .03em; margin-top: .05rem; }
+/* Su una riga sola, come nome e dettagli: un titolo lungo si accorcia invece di
+   allungare la targhetta fuori dal panno. */
+.player-seat .seat-title {
+  font-size: var(--fs-label); color: var(--gold); letter-spacing: .03em; margin-top: .05rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .player-seat.look-maestro .nm, .player-seat.look-leggenda .nm { color: var(--gold); font-weight: 700; }
 
 /* Gli stili delle carte sbloccati: solo sul proprio schermo, sulle carte in mano e
@@ -1678,6 +1695,27 @@ input:focus { outline: 2px solid var(--gold-dim); outline-offset: 1px; border-co
 /* Non tutte insieme: un'onda lungo la mano. */
 :root[data-cards="oro"]:not([data-mode="office"]) .card:nth-child(3n+2):not(.back)::after { animation-delay: .5s; }
 :root[data-cards="oro"]:not([data-mode="office"]) .card:nth-child(3n):not(.back)::after { animation-delay: 1s; }
+
+/* Carte con le figure: re, regina e fante disegnati a doppia testa (i simboli
+   fig-* in index.html, scritti da site/tools/figure.py). Il disegno c'e' in ogni
+   J, Q e K, ma si vede solo con questo stile e mai in modalita' ufficio. */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.card .figure { display: none; }
+:root[data-cards="figure"]:not([data-mode="office"]) .card .figure {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+:root[data-cards="figure"]:not([data-mode="office"]) .card.court .pip-big { display: none; }
+/* Il numero sopra il disegno: sta nella tacca della cornice. */
+:root[data-cards="figure"]:not([data-mode="office"]) .card.court .corner { position: relative; }
+/* Le vesti, seme per seme, coi quattro colori delle carte di una volta. */
+[data-suit="S"] { --fig-robe: #27467e; --fig-robe2: #20242c; --fig-accent: #b3362b; }
+[data-suit="H"] { --fig-robe: #b3362b; --fig-robe2: #27467e; --fig-accent: #d29d36; }
+[data-suit="D"] { --fig-robe: #d29d36; --fig-robe2: #a8322a; --fig-accent: #27467e; }
+[data-suit="C"] { --fig-robe: #2f6a4c; --fig-robe2: #d29d36; --fig-accent: #b3362b; }
+.fig-robe { fill: var(--fig-robe); }
+.fig-robe2 { fill: var(--fig-robe2); }
+.fig-accent { fill: var(--fig-accent); }
+.fig-stripe { stroke: var(--fig-robe2); }
 @keyframes foil-glint {
   0%, 78% { transform: translateX(0); }
   100% { transform: translateX(200%); }

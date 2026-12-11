@@ -246,3 +246,25 @@ def test_gli_id_della_pagina_sono_unici():
     ids = re.findall(r'\sid="([^"]+)"', html)
     assert len(ids) > 100
     assert not sorted({i for i in ids if ids.count(i) > 1})
+
+
+def test_le_figure_nella_pagina_sono_quelle_del_disegno():
+    # I simboli delle figure in web/index.html li scrive site/tools/figure.py:
+    # un ritocco a mano si perderebbe alla prossima esecuzione. Ogni figura che
+    # app.js o la pagina usano esiste, e niente attributi style (la CSP li blocca).
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("figure", ROOT / "site" / "tools" / "figure.py")
+    figure = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(figure)
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    block = figure.block()
+    assert html.count(figure.START) == 1 and block in html, "rilanciare python3 site/tools/figure.py"
+    assert "style=" not in block
+    symbols = set(re.findall(r'<symbol id="([^"]+)"', block))
+    assert {f"fig-{r}" for r in "KQJ"} | {f"fig-medal-{s}" for s in "SHDC"} <= symbols
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    used = set(re.findall(r'href="#(fig-[A-Za-z-]+)"', html)) | set(re.findall(r'href="#(fig-[A-Za-z-]+)"', block))
+    assert used <= symbols | set(re.findall(r'<clipPath id="([^"]+)"', block)), used
+    assert '`<use href="#fig-${rank}"/><use href="#fig-medal-${suit}"/>' in app
+    for args in ((), ("--app",)):
+        assert block in (build(*args) / "index.html").read_text(encoding="utf-8")

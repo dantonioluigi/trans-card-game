@@ -242,6 +242,7 @@
     "felt.oro": ["Tavolo oro nero", "Black and gold table"],
     "cards.quattro": ["Carte a quattro colori", "Four-colour cards"],
     "cards.antiche": ["Carte antiche", "Vintage cards"],
+    "cards.figure": ["Carte con le figure", "Picture cards"],
     "cards.oro": ["Carte d'oro", "Golden cards"],
 
     /* le carte lette ad alta voce dai lettori di schermo */

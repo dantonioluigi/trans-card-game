@@ -796,6 +796,8 @@ export const REWARDS = [
   { id: "cards:antiche", kind: "cards", value: "antiche", unlock: { chapter: "matto" } },
   { id: "title:maestro", kind: "title", value: "maestro", unlock: { chapter: "maestri" } },
   { id: "felt:oro", kind: "felt", value: "oro", unlock: { chapter: "maestri" } },
+  // Re, regine e fanti disegnati: a due terzi delle stelle, prima di quelle d'oro.
+  { id: "cards:figure", kind: "cards", value: "figure", unlock: { stars: 60 } },
   { id: "cards:oro", kind: "cards", value: "oro", unlock: { stars: STAR_TOTAL } },
   { id: "title:leggenda", kind: "title", value: "leggenda", unlock: { stars: STAR_TOTAL } },
 ];

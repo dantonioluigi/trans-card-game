@@ -81,13 +81,14 @@ check(new Set(REWARDS.map((r) => r.id)).size === REWARDS.length, "due premi con 
 const shown = (kind) => REWARDS.filter((r) => r.kind === kind).map((r) => r.value).sort().join();
 check(shown("title") === [...TITLES].sort().join(), "titoli dei premi e titoli accettati dal tavolo non coincidono");
 check(shown("felt") === [...FELTS].sort().join(), "tavoli dei premi e tavoli accettati dal tavolo non coincidono");
-check(CARDS.length === 3, "gli stili delle carte dovrebbero essere tre");
+check(CARDS.length === 4, "gli stili delle carte dovrebbero essere quattro");
 // Ogni capitolo ha il suo premio, e tutte le stelle danno i due premi finali.
 for (const chapter of CHAPTERS) {
   check(REWARDS.some((r) => r.unlock.chapter === chapter.id), `il capitolo ${chapter.id} non da' nessun premio`);
 }
-check(same(REWARDS.filter((r) => r.unlock.stars).map((r) => [r.id, r.unlock.stars]), [["cards:oro", 90], ["title:leggenda", 90]]),
-      "carte d'oro e Leggenda dovrebbero chiedere tutte le 90 stelle");
+check(same(REWARDS.filter((r) => r.unlock.stars).map((r) => [r.id, r.unlock.stars]),
+           [["cards:figure", 60], ["cards:oro", 90], ["title:leggenda", 90]]),
+      "le figure chiedono 60 stelle, carte d'oro e Leggenda tutte le 90");
 
 /* ------------------------------------------------- lo schedule fatto a mano */
 
@@ -300,6 +301,22 @@ const chapterIds = (id) => MISSIONS.filter((m) => m.chapter === id).map((m) => m
   check(nextMission(emptyProgress(), "partita-circolo") === null, "la missione dopo, se chiusa, non va proposta");
   check(totalStars(progress) === 32 && !rewardUnlocked(progress, REWARDS.find((x) => x.id === "cards:oro")),
         "le carte d'oro arrivano prima di tutte le stelle");
+  // Le figure arrivano con la sessantesima stella, non con la cinquantanovesima.
+  {
+    const figure = REWARDS.find((x) => x.id === "cards:figure");
+    const seen = {};
+    let p = progress;
+    for (const m of MISSIONS) {
+      for (const one of [[true, false], [false, true]]) {
+        if (totalStars(p) >= 60) break;
+        const r = recordResult(p, m.id, { goal: true, stars: one }, 10);
+        p = r.progress;
+        seen[totalStars(p)] = { open: rewardUnlocked(p, figure), news: r.unlocked.map((x) => x.id).join() };
+      }
+    }
+    check(seen[59] && !seen[59].open && seen[60]?.open && seen[60].news === "cards:figure",
+          `figure a 59 e 60 stelle: ${JSON.stringify([seen[59], seen[60]])}`);
+  }
   // Tutte le stelle: carte d'oro e Leggenda.
   let last = [];
   for (const m of MISSIONS) ({ progress, unlocked: last } = recordResult(progress, m.id, { goal: true, stars: [true, true] }, 10));
@@ -356,7 +373,9 @@ const chapterIds = (id) => MISSIONS.filter((m) => m.chapter === id).map((m) => m
   const OLD = ["prima-mano", "zero", "al-buio", "partita-circolo", "mani-pulite", "senza-briscola",
     "dichiara-forte", "finale-torneo", "notte-fonda", "cappotto", "risalita", "gran-finale"];
   const everything = parseProgress(v1(OLD));
-  check(everything.kept.length === REWARDS.length, "chi aveva finito la prima campagna perde dei premi");
+  // Le figure non c'erano nella prima campagna (36 stelle in tutto): si prendono a 60.
+  check(same([...everything.kept].sort(), REWARDS.map((r) => r.id).filter((id) => id !== "cards:figure").sort()),
+        `chi aveva finito la prima campagna perde dei premi: ${everything.kept}`);
   // Le soglie al confine: con una stella in meno il premio non si tiene.
   const keptWith = (n) => {
     const missions = {};
